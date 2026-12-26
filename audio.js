@@ -2,7 +2,7 @@
 // plus slow evolving pad chords and sparse bell notes.
 window.SlideAudio = (function () {
   let ctx = null, master, musicBus, whooshGain, whooshFilter, hissGain, padFilter, delay;
-  let muted = false, timer = null;
+  let muted = false, paused = false, timer = null, sleepTimer = 0;
   let nextChord = 0, nextNote = 0, chordIdx = 0, melodyPos = 2;
 
   const midi = (n) => 440 * Math.pow(2, (n - 69) / 12);
@@ -19,7 +19,7 @@ window.SlideAudio = (function () {
   const SCALE = [62, 64, 66, 69, 71, 74, 76, 78, 81, 83, 86];  // D major pentatonic
 
   function init() {
-    if (ctx) { ctx.resume(); return; }
+    if (ctx) { apply(); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     ctx = new AC();
@@ -56,8 +56,19 @@ window.SlideAudio = (function () {
 
     nextChord = ctx.currentTime + 0.1;
     nextNote = ctx.currentTime + 3;
-    timer = setInterval(schedule, 200);
+    apply();
   }
+
+  // The sound engine only runs while it can be heard: not while paused, and not while muted.
+  function apply() {
+    if (!ctx) return;
+    clearTimeout(sleepTimer);
+    if (paused) { stopClock(); ctx.suspend(); return; }
+    if (muted) { sleepTimer = setTimeout(() => { if (muted && ctx) { stopClock(); ctx.suspend(); } }, 400); return; }   // after the fade-out
+    ctx.resume();
+    if (!timer) timer = setInterval(schedule, 200);
+  }
+  function stopClock() { clearInterval(timer); timer = null; }
 
   function voice(dest, type, freq, t, attack, hold, release, peak, detune) {
     const o = ctx.createOscillator(), g = ctx.createGain();
@@ -101,7 +112,7 @@ window.SlideAudio = (function () {
 
   // n: speed from 0 (floor) to 1 (ceiling).
   function setSpeed(n) {
-    if (!ctx) return;
+    if (!ctx || muted || paused) return;
     const t = ctx.currentTime;
     whooshFilter.frequency.setTargetAtTime(150 + n * 600, t, 0.12);
     whooshGain.gain.setTargetAtTime(0.006 + n * n * 0.045, t, 0.12);
@@ -111,7 +122,8 @@ window.SlideAudio = (function () {
   function setMuted(m) {
     muted = m;
     if (ctx) master.gain.setTargetAtTime(m ? 0 : 0.9, ctx.currentTime, 0.05);
+    apply();
   }
-  function pause(p) { if (ctx) (p ? ctx.suspend() : ctx.resume()); }
+  function pause(p) { paused = !!p; apply(); }
   return { init, setSpeed, setMuted, pause, get muted() { return muted; }, get state() { return ctx ? ctx.state : 'none'; } };
 })();
