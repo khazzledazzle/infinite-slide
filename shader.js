@@ -86,7 +86,7 @@ vec4 surf(float a, float v, float z, float ndv){
     float streak = pow(mix(h11(si + 40.0), h11(si + 41.0), sf), 5.0);
     vec3 col = base * (sc * sc * 1.15 + sc * 0.2 + 0.10) + irid * (0.10 + 0.22 * (1.0 - ndv)) + (irid + 0.3) * streak * 0.30;
     float seam = fract(vAbs / 3.0);
-    col *= 1.0 - 0.5 * smoothstep(0.03 * soft, 0.0, min(seam, 1.0 - seam) * 3.0 * L);
+    col *= 0.5 + 0.5 * smoothstep(0.0, 0.03 * soft, min(seam, 1.0 - seam) * 3.0 * L);
     col += sc * 1.6 * smoothstep(CH - 0.06, CH - 0.01, aa);   // glowing lip
     return vec4(col, 1.0);
   }
@@ -160,13 +160,13 @@ float starLayer(vec2 sp, float seed){
   vec2 off = (vec2(h21(cell + seed), h21(cell + seed + 9.1)) - 0.5) * 0.7;
   float b = h21(cell + seed + 3.3);
   float tw = 0.6 + 0.4 * sin(uTime * (1.0 + b * 3.0) + b * 50.0);
-  return smoothstep(0.085, 0.0, length(f - off)) * step(0.72, b) * (0.5 + 1.8 * b * b) * tw;
+  return (1.0 - smoothstep(0.0, 0.085, length(f - off))) * step(0.72, b) * (0.5 + 1.8 * b * b) * tw;
 }
 vec3 sky(vec3 d){
   d = rotSky(d);
   vec2 sp = vec2(atan(d.x, d.z), asin(clamp(d.y, -1.0, 1.0)));
   float st = starLayer(sp * 22.0, 0.0) + 0.6 * starLayer(sp * 41.0, 17.0);
-  vec3 haze = pal(sp.x * 0.9 + uTime * 0.02) * (0.003 + 0.010 * smoothstep(0.7, -0.2, d.y));
+  vec3 haze = pal(sp.x * 0.9 + uTime * 0.02) * (0.003 + 0.010 * (1.0 - smoothstep(-0.2, 0.7, d.y)));
   return vec3(0.002, 0.0015, 0.008) + haze + vec3(0.85, 0.88, 1.0) * st;
 }
 
