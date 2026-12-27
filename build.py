@@ -32,7 +32,7 @@ assert 'src="' not in html.split('<body>')[0] and '<script src=' not in html and
 os.makedirs('dist', exist_ok=True)
 open('dist/infinite-slide.html', 'w', encoding='utf-8').write(html)
 
-site = ['index.html', 'shader.js', 'audio.js', 'main.js', 'manifest.webmanifest',
+site = ['index.html', 'shader.js', 'audio.js', 'main.js', 'sw.js', 'manifest.webmanifest',
         'icon-180.png', 'icon-512.png', 'README.md']
 for d, _, fs in os.walk('a2hs'):
     site += [os.path.join(d, f) for f in sorted(fs) if f != '.DS_Store']
