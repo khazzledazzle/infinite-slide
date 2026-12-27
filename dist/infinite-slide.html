@@ -1328,7 +1328,7 @@ void main(){
     vec4 R = uRing[r];
     if (R.w <= 0.0 || R.x <= 0.05 || R.x > zHit) continue;
     vec2 Pr = uCam + m * R.x - uK * R.x * R.x;
-    float rl = length(Pr - R.yz), dd = abs(rl - 0.28);
+    float rl = length(Pr - R.yz), dd = abs(rl - 0.34);
     float w = 0.014 + R.x * 0.006;                        // thicker with distance, so it never thins to nothing
     float g = exp(-dd * dd / (w * w)) * 1.7 + exp(-dd * 9.0) * 0.25 + exp(-rl * rl * 9.0) * 0.30;
     float fade = R.w * (1.0 - smoothstep(34.0, 46.0, R.x));
@@ -1819,7 +1819,12 @@ window.SlideAudio = (function () {
   // ---------- lights to catch ----------
   // Hoops hang in the slide ahead: left, middle or right. Steer through one for a burst of colour
   // and a bell. Missing one does nothing. Every fifth in a row sets the whole slide spinning colours.
-  const RING_SIDE = 0.36, RING_R = 0.28, RING_Y = -0.45, CAM_SWAY = 0.22;   // RING_R matches the hoop radius in shader.js
+  const RING_SIDE = 0.36, RING_Y = -0.45, CAM_SWAY = 0.22;
+  const RING_CATCH = 0.32;       // how far off still counts: a side light needs about 8 degrees of tilt
+  const RING_NEAR = 2;           // a light can be caught from this far ahead, so the timing need not be exact
+  const RING_SEEN = 46;          // lights fade in at this distance (matches shader.js)
+  const RING_CLOSE = 14;         // once in sight a light comes no faster than this, however fast the ride is
+  const RING_GAP = 30;           // and never closer than this behind the one before it
   const ring = { list: [], streak: 0, flash: 0, rush: 0 };
   const ringArr = new Float32Array(12);
   S.rings = ring;
@@ -1834,10 +1839,17 @@ window.SlideAudio = (function () {
         last += 55 + Math.random() * 50;
         ring.list.push({ d: last, cx: [-RING_SIDE, 0, RING_SIDE][Math.floor(Math.random() * 3)], done: false });
       }
+      let ahead = -Infinity;
       for (const r of ring.list) {
-        if (r.done || r.d - S.dist > 0.3) continue;
+        // Fast rides used to give about a second to react. Lights in sight now drift along with the rider.
+        if (!r.done && r.d - S.dist < RING_SEEN) r.d += Math.max(0, S.speed - RING_CLOSE) * dt;
+        r.d = Math.max(r.d, ahead + RING_GAP); ahead = r.d;
+        const lined = Math.abs(S.steer * CAM_SWAY - r.cx) < RING_CATCH, away = r.d - S.dist;
+        // Lined up, the light glides to the rider, so it is seen going through the middle.
+        r.pull = (r.pull || 0) + ((lined ? clamp(1 - (away - RING_NEAR) / 8, 0, 1) : 0) - (r.pull || 0)) * (1 - Math.exp(-dt * 10));
+        if (r.done || away > RING_NEAR || (!lined && away > 0.3)) continue;
         r.done = true;
-        if (Math.abs(S.steer * CAM_SWAY - r.cx) < RING_R * 0.95) {
+        if (lined) {
           S.lights++; ring.streak++;
           const big = ring.streak % 5 === 0;
           ring.flash = big ? 1 : 0.6; if (big) ring.rush = 4;
@@ -1848,7 +1860,10 @@ window.SlideAudio = (function () {
       ring.list = ring.list.filter((r) => r.d - S.dist > -0.5);
     }
     // The hoops are drawn as if steering right moves the rider right, which is how it feels.
-    ring.list.slice(0, 3).forEach((r, i) => ringArr.set([r.d - S.dist, r.cx - 2 * S.steer * CAM_SWAY, RING_Y, r.done ? 0 : 1], i * 4));
+    ring.list.slice(0, 3).forEach((r, i) => {
+      const x = r.cx - 2 * S.steer * CAM_SWAY, rider = -S.steer * CAM_SWAY;
+      ringArr.set([r.d - S.dist, x + (rider - x) * (r.pull || 0), RING_Y, r.done ? 0 : 1], i * 4);
+    });
   }
 
   // ---------- Ready, Set, Slide ----------
