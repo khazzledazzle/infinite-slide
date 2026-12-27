@@ -315,7 +315,7 @@ void main(){
     vec4 R = uRing[r];
     if (R.w <= 0.0 || R.x <= 0.05 || R.x > zHit) continue;
     vec2 Pr = uCam + m * R.x - uK * R.x * R.x;
-    float rl = length(Pr - R.yz), dd = abs(rl - 0.28);
+    float rl = length(Pr - R.yz), dd = abs(rl - 0.34);
     float w = 0.014 + R.x * 0.006;                        // thicker with distance, so it never thins to nothing
     float g = exp(-dd * dd / (w * w)) * 1.7 + exp(-dd * 9.0) * 0.25 + exp(-rl * rl * 9.0) * 0.30;
     float fade = R.w * (1.0 - smoothstep(34.0, 46.0, R.x));

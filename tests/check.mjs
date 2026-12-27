@@ -273,9 +273,24 @@ try {
     await put(0.36); await page.waitForTimeout(1200);
     await page.keyboard.up('ArrowRight');
     const right = await page.evaluate(() => window.__slide.lights);
+    const shown = await page.textContent('#lights');
+    // Easy enough for kids: a slight tilt is enough, and top speed still leaves time to react.
+    await page.evaluate(() => { window.__tilt = 0; setInterval(() => { const a = window.__tilt * Math.PI / 180, e = new Event('devicemotion');
+      e.accelerationIncludingGravity = { x: 9.8 * Math.sin(a), y: -6.9 * Math.cos(a), z: -6.9 * Math.cos(a) }; window.dispatchEvent(e); }, 16); });
+    await page.waitForTimeout(900);
+    await page.evaluate(() => { window.__tilt = 9; });
+    await page.waitForTimeout(1200);
+    const lean = await page.evaluate(() => Math.sign(window.__slide.steer));
+    await put(0.36 * lean); await page.waitForTimeout(1200);
+    const slight = await page.evaluate(() => [window.__slide.lights, window.__slide.steer]);
+    const seen = await page.evaluate(() => new Promise((done) => { const S = window.__slide; S.speed = 46; window.__tilt = 0;
+      S.rings.list = [{ d: S.dist + 45, cx: 0, done: false }]; const r = S.rings.list[0], t0 = performance.now();
+      const id = setInterval(() => { S.speed = 46; if (r.done || performance.now() - t0 > 8000) { clearInterval(id); done((performance.now() - t0) / 1000); } }, 10); }));
+    check('a slight tilt (9 degrees) catches a side light', slight[0] === 3, slight[0] + ' caught, steer ' + slight[1].toFixed(2));
+    check('at top speed a light is in sight for over 2.5 seconds', seen > 2.5 && seen < 8, seen.toFixed(1) + ' s');
     check('riding straight catches a middle light', mid === 1, mid + ' caught');
     check('missing a light costs nothing', missed[0] === 1 && missed[1], 'still ' + missed[0] + ' caught, ride carries on');
-    check('steering right catches a light on the right', right === 2 && /2/.test(await page.textContent('#lights')), right + ' caught');
+    check('steering right catches a light on the right', right === 2 && /2/.test(shown), right + ' caught');
     await page.evaluate(() => { window.__slide.worldT = 76; });
     await page.waitForTimeout(700);
     const fading = await page.evaluate(() => [window.__slide.wa, window.__slide.wb, window.__slide.wmix]);
