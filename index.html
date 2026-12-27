@@ -46,7 +46,33 @@
     stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
   #hud svg .solid { fill: #fff; stroke: none; }
   #paused { background: rgba(7,3,15,.55); z-index: 9; }
-  #paused h1 { font-size: clamp(24px, 6vh, 44px); }
+  #paused h1 { font-size: clamp(20px, 5vh, 34px); }
+  #paused { gap: 10px; }
+  .pill { font-size: clamp(15px, 3.4vh, 20px); font-weight: 700; padding: .5em 1.8em; border-radius: 999px;
+    background: linear-gradient(90deg, #ff3fa4, #9a4bff); box-shadow: 0 0 22px rgba(255,63,190,.45); }
+  /* Choices: small pill buttons, the chosen one filled. Used on the start screen and in the pause settings. */
+  .chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; line-height: 1; padding: 6px 10px; border-radius: 999px;
+    background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.28); color: #e6dcff; white-space: nowrap; }
+  .chip.on { background: #fff; color: #14082a; border-color: #fff; font-weight: 700; }
+  .chip i { width: 12px; height: 12px; border-radius: 50%; display: block; border: 1px solid rgba(255,255,255,.5); }
+  .seg, #themes { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; }
+  #settings { display: grid; grid-template-columns: 1fr 1fr; gap: 7px 22px; max-width: 680px; }
+  #settings .cell { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; color: #b9a9e0; }
+  #settings .cell.wide { grid-column: 1 / -1; }
+  #settings .cell:last-child:nth-child(even) { grid-column: 1 / -1; }
+  /* Ready, Set, Slide */
+  #ready { background: rgba(7,3,15,.62); z-index: 12; }
+  #ready h1 { font-size: clamp(22px, 6vh, 40px); }
+  #ring0 { width: 170px; height: 170px; border-radius: 50%; border: 3px solid rgba(255,255,255,.45); position: relative; transition: border-color .2s, box-shadow .2s; }
+  #ring0::before { content: ""; position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; margin: -17px; border-radius: 50%; border: 2px dashed rgba(255,255,255,.8); }
+  #bubble { position: absolute; left: 50%; top: 50%; width: 40px; height: 40px; margin: -20px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #fff, #ff7ad9 60%, #9a4bff); box-shadow: 0 0 22px #ff7ad9; }
+  #ready.steady #ring0 { border-color: #fff; box-shadow: 0 0 26px rgba(255,255,255,.6); }
+  #lights, #fps { position: fixed; z-index: 6; left: max(12px, env(safe-area-inset-left)); padding: 5px 11px; border-radius: 12px;
+    background: rgba(20,8,40,.55); color: #fff; pointer-events: none; }
+  #lights { bottom: max(12px, env(safe-area-inset-bottom)); font-size: 16px; font-weight: 700; }
+  #fps { top: max(10px, env(safe-area-inset-top)); font: 12px ui-monospace, Menlo, monospace; }
+  #lights[hidden], #fps[hidden] { display: none; }
   /* Home-screen guide (a2hs/), restyled to match the start screen. */
   .adhs-container, .adhs-container * { font-family: -apple-system, system-ui, "Helvetica Neue", sans-serif !important; }
   .adhs-container.visible { background-color: rgba(7,3,15,.86) !important; }
@@ -72,6 +98,8 @@
   .rot .overlay { padding: 16px 58px; }
   .rot #hud { top: 14px; right: 58px; }
   .rot #toast { bottom: 14px; }
+  .rot #lights { left: 58px; bottom: 14px; }
+  .rot #fps { left: 58px; top: 14px; }
 </style>
 </head>
 <body>
@@ -86,10 +114,20 @@
   <button id="fs" aria-label="Full screen" title="Full screen" hidden><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
 </div>
 <div id="toast"></div>
+<div id="lights" hidden>&#10024; 0</div>
+<div id="fps" hidden></div>
 
 <div id="paused" class="overlay" hidden>
   <h1>PAUSED</h1>
-  <p>Tap the play button to keep riding.</p>
+  <div id="settings"></div>
+  <button id="resume" class="pill">Keep riding</button>
+</div>
+
+<div id="ready" class="overlay" hidden>
+  <p>Hold it the way you want to ride.</p>
+  <div id="ring0"><div id="bubble"></div></div>
+  <h1>READY&hellip; SET&hellip;</h1>
+  <p style="font-size:12px;color:#a897d6">Tap to skip</p>
 </div>
 
 <div id="intro" class="overlay">
@@ -97,11 +135,13 @@
   <p>Hold your device sideways the way you want to ride, then tap Start.
      Tilt left and right to steer. Tilt forward to dive and speed up, tilt back to climb and slow down.</p>
   <button id="start">Start</button>
+  <div id="themes"></div>
   <div class="opts">
+    <label><input type="checkbox" id="ringsOpt"> Lights to catch</label>
     <label><input type="checkbox" id="invx"> Flip steering</label>
     <label><input type="checkbox" id="invy"> Flip forward / back</label>
   </div>
-  <p id="msg" style="font-size:13px;color:#a897d6">On iPhone, turn on rotation lock: the ride always stays sideways.</p>
+  <p id="msg" style="font-size:13px;color:#a897d6">On iPhone, turn on rotation lock: the ride always stays sideways.<span id="offline" hidden> Saved on this device: it rides with no signal.</span></p>
 </div>
 
 </div>
@@ -135,6 +175,13 @@
       });
     }
   } catch (e) { console.warn('home-screen guide skipped', e); }
+  // Keep a copy on the device so the ride starts with no signal (sw.js). Web addresses only,
+  // and not the single-file copy, which has no sw.js beside it (A2HS_IMG marks that copy).
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !window.A2HS_IMG) {
+    navigator.serviceWorker.register('sw.js').then(function () { return navigator.serviceWorker.ready; })
+      .then(function () { document.getElementById('offline').hidden = false; })
+      .catch(function (e) { console.warn('offline copy not saved', e); });
+  }
 </script>
 </body>
 </html>

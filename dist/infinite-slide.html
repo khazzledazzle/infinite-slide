@@ -909,7 +909,33 @@
     stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
   #hud svg .solid { fill: #fff; stroke: none; }
   #paused { background: rgba(7,3,15,.55); z-index: 9; }
-  #paused h1 { font-size: clamp(24px, 6vh, 44px); }
+  #paused h1 { font-size: clamp(20px, 5vh, 34px); }
+  #paused { gap: 10px; }
+  .pill { font-size: clamp(15px, 3.4vh, 20px); font-weight: 700; padding: .5em 1.8em; border-radius: 999px;
+    background: linear-gradient(90deg, #ff3fa4, #9a4bff); box-shadow: 0 0 22px rgba(255,63,190,.45); }
+  /* Choices: small pill buttons, the chosen one filled. Used on the start screen and in the pause settings. */
+  .chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; line-height: 1; padding: 6px 10px; border-radius: 999px;
+    background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.28); color: #e6dcff; white-space: nowrap; }
+  .chip.on { background: #fff; color: #14082a; border-color: #fff; font-weight: 700; }
+  .chip i { width: 12px; height: 12px; border-radius: 50%; display: block; border: 1px solid rgba(255,255,255,.5); }
+  .seg, #themes { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; }
+  #settings { display: grid; grid-template-columns: 1fr 1fr; gap: 7px 22px; max-width: 680px; }
+  #settings .cell { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; color: #b9a9e0; }
+  #settings .cell.wide { grid-column: 1 / -1; }
+  #settings .cell:last-child:nth-child(even) { grid-column: 1 / -1; }
+  /* Ready, Set, Slide */
+  #ready { background: rgba(7,3,15,.62); z-index: 12; }
+  #ready h1 { font-size: clamp(22px, 6vh, 40px); }
+  #ring0 { width: 170px; height: 170px; border-radius: 50%; border: 3px solid rgba(255,255,255,.45); position: relative; transition: border-color .2s, box-shadow .2s; }
+  #ring0::before { content: ""; position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; margin: -17px; border-radius: 50%; border: 2px dashed rgba(255,255,255,.8); }
+  #bubble { position: absolute; left: 50%; top: 50%; width: 40px; height: 40px; margin: -20px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #fff, #ff7ad9 60%, #9a4bff); box-shadow: 0 0 22px #ff7ad9; }
+  #ready.steady #ring0 { border-color: #fff; box-shadow: 0 0 26px rgba(255,255,255,.6); }
+  #lights, #fps { position: fixed; z-index: 6; left: max(12px, env(safe-area-inset-left)); padding: 5px 11px; border-radius: 12px;
+    background: rgba(20,8,40,.55); color: #fff; pointer-events: none; }
+  #lights { bottom: max(12px, env(safe-area-inset-bottom)); font-size: 16px; font-weight: 700; }
+  #fps { top: max(10px, env(safe-area-inset-top)); font: 12px ui-monospace, Menlo, monospace; }
+  #lights[hidden], #fps[hidden] { display: none; }
   /* Home-screen guide (a2hs/), restyled to match the start screen. */
   .adhs-container, .adhs-container * { font-family: -apple-system, system-ui, "Helvetica Neue", sans-serif !important; }
   .adhs-container.visible { background-color: rgba(7,3,15,.86) !important; }
@@ -935,6 +961,8 @@
   .rot .overlay { padding: 16px 58px; }
   .rot #hud { top: 14px; right: 58px; }
   .rot #toast { bottom: 14px; }
+  .rot #lights { left: 58px; bottom: 14px; }
+  .rot #fps { left: 58px; top: 14px; }
 </style>
 </head>
 <body>
@@ -949,10 +977,20 @@
   <button id="fs" aria-label="Full screen" title="Full screen" hidden><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
 </div>
 <div id="toast"></div>
+<div id="lights" hidden>&#10024; 0</div>
+<div id="fps" hidden></div>
 
 <div id="paused" class="overlay" hidden>
   <h1>PAUSED</h1>
-  <p>Tap the play button to keep riding.</p>
+  <div id="settings"></div>
+  <button id="resume" class="pill">Keep riding</button>
+</div>
+
+<div id="ready" class="overlay" hidden>
+  <p>Hold it the way you want to ride.</p>
+  <div id="ring0"><div id="bubble"></div></div>
+  <h1>READY&hellip; SET&hellip;</h1>
+  <p style="font-size:12px;color:#a897d6">Tap to skip</p>
 </div>
 
 <div id="intro" class="overlay">
@@ -960,11 +998,13 @@
   <p>Hold your device sideways the way you want to ride, then tap Start.
      Tilt left and right to steer. Tilt forward to dive and speed up, tilt back to climb and slow down.</p>
   <button id="start">Start</button>
+  <div id="themes"></div>
   <div class="opts">
+    <label><input type="checkbox" id="ringsOpt"> Lights to catch</label>
     <label><input type="checkbox" id="invx"> Flip steering</label>
     <label><input type="checkbox" id="invy"> Flip forward / back</label>
   </div>
-  <p id="msg" style="font-size:13px;color:#a897d6">On iPhone, turn on rotation lock: the ride always stays sideways.</p>
+  <p id="msg" style="font-size:13px;color:#a897d6">On iPhone, turn on rotation lock: the ride always stays sideways.<span id="offline" hidden> Saved on this device: it rides with no signal.</span></p>
 </div>
 
 </div>
@@ -990,6 +1030,18 @@ uniform float uSkyPitch;
 uniform vec2  uK;        // how hard the slide bends (x: right, y: up)
 uniform vec2  uCam;
 uniform vec2  uLook;
+uniform vec3  uPal[12];  // colour theme
+uniform vec3  uAccA;     // warm accent panels, from A to B
+uniform vec3  uAccB;
+uniform float uHue;      // palette spin (catching lights)
+uniform int   uBlurN;    // motion-blur samples, 1 to 6 (picture quality)
+uniform int   uSkyN;     // sky samples, 1 to 4
+uniform int   uWA;       // world outside the slide, and the one it is fading into
+uniform int   uWB;
+uniform float uWMix;
+uniform vec3  uLight;    // light tint of the current world
+uniform vec4  uRing[3];  // lights to catch: distance ahead, centre x, centre y, strength
+uniform float uFlash;    // burst when a light is caught
 out vec4 outColor;
 
 const float PI = 3.14159265;
@@ -1000,26 +1052,11 @@ const float CH = 0.92;        // half-angle of the pearly chute at the bottom
 const float SC = 168.0 / 8192.0;
 const float SCI = 204.0 / 8192.0;
 
-// Weighted toward pink / fuchsia / violet / blue; cyan, mint, orange, yellow are accents.
-const vec3 PAL[12] = vec3[12](
-  vec3(1.00, 0.36, 0.72),  // pink
-  vec3(1.00, 0.10, 0.78),  // fuchsia
-  vec3(0.60, 0.26, 1.00),  // violet
-  vec3(0.22, 0.38, 1.00),  // blue
-  vec3(0.20, 0.85, 1.00),  // cyan accent
-  vec3(0.50, 0.30, 1.00),  // violet
-  vec3(1.00, 0.20, 0.85),  // fuchsia
-  vec3(1.00, 0.50, 0.75),  // pink
-  vec3(0.30, 0.45, 1.00),  // blue
-  vec3(0.35, 1.00, 0.70),  // mint accent
-  vec3(0.72, 0.30, 1.00),  // violet
-  vec3(1.00, 0.28, 0.62)); // hot pink
-
 vec3 pal(float x){
-  x = mod(x, 12.0);
+  x = mod(x + uHue, 12.0);
   float i = floor(x), f = x - i;
   f = f * f * (3.0 - 2.0 * f);
-  return mix(PAL[int(i)], PAL[int(mod(i + 1.0, 12.0))], f);
+  return mix(uPal[int(i)], uPal[int(mod(i + 1.0, 12.0))], f);
 }
 float h11(float p){ p = fract(p * 0.1031); p *= p + 33.33; p *= p + p; return fract(p); }
 float h21(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -1114,7 +1151,7 @@ vec4 surf(float a, float v, float z, float ndv){
     return vec4(0.0);
   }
   vec3 g = pal(h * 12.0 + (1.0 - ndv) * 2.5 + uTime * 0.05 + 0.3 * sin(uTime * 0.2 + h * 40.0));
-  if (h2 > 0.80) g = mix(vec3(1.0, 0.50, 0.10), vec3(1.0, 0.86, 0.22), h3);   // orange / yellow accents
+  if (h2 > 0.80) g = mix(uAccA, uAccB, h3);   // accent panels
   float bright = h2 < 0.10 ? 0.10 : 0.35 + 0.65 * h3;
   vec3 col = (g * g * 0.80 + sc * 0.12) * bright * (0.55 + 0.45 * smoothstep(0.0, 0.3, d));
   col = mix(col, frameCol, frame);
@@ -1135,12 +1172,97 @@ float starLayer(vec2 sp, float seed){
   float tw = 0.6 + 0.4 * sin(uTime * (1.0 + b * 3.0) + b * 50.0);
   return (1.0 - smoothstep(0.0, 0.085, length(f - off))) * step(0.72, b) * (0.5 + 1.8 * b * b) * tw;
 }
-vec3 sky(vec3 d){
-  d = rotSky(d);
+// ---------- worlds: what is outside the slide ----------
+float vnoise(vec2 p){
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+float fbm(vec2 p){
+  float a = 0.5, s = 0.0;
+  for (int i = 0; i < 4; i++) { s += a * vnoise(p); p = p * 2.03 + vec2(17.0, 9.0); a *= 0.5; }
+  return s;
+}
+// 0: deep space (the original sky).
+vec3 skySpace(vec3 d){
   vec2 sp = vec2(atan(d.x, d.z), asin(clamp(d.y, -1.0, 1.0)));
   float st = starLayer(sp * 22.0, 0.0) + 0.6 * starLayer(sp * 41.0, 17.0);
   vec3 haze = pal(sp.x * 0.9 + uTime * 0.02) * (0.003 + 0.010 * (1.0 - smoothstep(-0.2, 0.7, d.y)));
   return vec3(0.002, 0.0015, 0.008) + haze + vec3(0.85, 0.88, 1.0) * st;
+}
+// 1: above the clouds at golden hour.
+vec3 skyClouds(vec3 d){
+  float h = d.y;
+  vec3 c = mix(vec3(1.0, 0.66, 0.48), vec3(0.08, 0.26, 0.78), smoothstep(-0.08, 0.65, h));
+  c = mix(c, vec3(0.03, 0.08, 0.38), smoothstep(0.55, 1.0, h));
+  vec3 sunD = normalize(vec3(0.45, 0.22, 0.86));
+  float s = max(dot(d, sunD), 0.0);
+  c += vec3(1.0, 0.82, 0.55) * (pow(s, 220.0) * 4.0 + pow(s, 10.0) * 0.45);
+  vec2 q = d.xz / (abs(h) + 0.18);
+  float n = fbm(q * 1.25 + vec2(uTime * 0.035, uTime * 0.012));
+  float below = 1.0 - smoothstep(-0.22, 0.20, h);
+  float deck = smoothstep(0.30, 0.72, n + below * 0.25) * below;
+  vec3 cl = mix(vec3(0.86, 0.60, 0.72), vec3(1.0, 0.97, 0.94), smoothstep(0.35, 0.85, n));
+  cl += vec3(1.0, 0.75, 0.5) * pow(s, 4.0) * 0.35;            // sunlit edges
+  c = mix(c, cl, deck);
+  float wisp = smoothstep(0.52, 0.86, fbm(q * 0.55 + vec2(3.0 - uTime * 0.01, 1.7))) * smoothstep(0.02, 0.45, h);
+  c = mix(c, vec3(1.0, 0.93, 0.96), wisp * 0.55);
+  return c * 0.85;
+}
+// 2: underwater, looking up at the light.
+vec3 skyOcean(vec3 d){
+  float h = d.y, ang = atan(d.x, d.z);
+  vec3 c = mix(vec3(0.0, 0.02, 0.09), vec3(0.0, 0.22, 0.40), smoothstep(-0.7, 0.25, h));
+  c = mix(c, vec3(0.20, 0.80, 0.86), smoothstep(0.30, 1.0, h) * 0.8);
+  float rays = pow(0.5 + 0.5 * sin(ang * 7.0 + sin(uTime * 0.3) * 1.5 + h * 2.0), 3.0) * (0.55 + 0.45 * sin(ang * 13.0 - uTime * 0.2));
+  c += vec3(0.25, 0.85, 0.78) * rays * smoothstep(-0.25, 0.8, h) * 0.30;
+  vec2 q = d.xz / (abs(h) + 0.2) * 3.0;
+  float ca = pow(abs(sin(q.x + uTime * 0.6 + sin(q.y * 1.3 + uTime * 0.4)) * sin(q.y * 1.1 - uTime * 0.5 + sin(q.x * 0.9))), 0.6);
+  c += vec3(0.5, 1.0, 0.95) * ca * smoothstep(0.35, 0.95, h) * 0.55;
+  // Bubbles drifting up. 56 cells around, so the pattern has no seam.
+  vec2 bp = vec2(ang * (56.0 / (2.0 * PI)), asin(clamp(h, -1.0, 1.0)) * 9.0 - uTime * 0.35);
+  vec2 cell = floor(bp), f = fract(bp) - 0.5;
+  cell.x = mod(cell.x, 56.0);
+  float b = h21(cell + 5.5);
+  vec2 off = (vec2(h21(cell + 1.3), h21(cell + 8.9)) - 0.5) * 0.5;
+  float rad = 0.04 + 0.09 * b, r = length(f - off);
+  float bub = (1.0 - smoothstep(0.0, 0.03, abs(r - rad))) * 0.6 + (1.0 - smoothstep(0.0, rad, r)) * 0.12;
+  c += vec3(0.7, 1.0, 1.0) * bub * step(0.70, b);
+  return c;
+}
+// 3: crystal cave, glowing facets in dark rock.
+vec3 skyCave(vec3 d){
+  vec2 p = vec2(atan(d.x, d.z) * (44.0 / (2.0 * PI)), asin(clamp(d.y, -1.0, 1.0)) * 8.0);
+  vec2 ip = floor(p), fp = fract(p), idc = vec2(0.0);
+  float d1 = 9.0, d2 = 9.0;
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+    vec2 g = vec2(float(i), float(j)), cid = ip + g;
+    cid.x = mod(cid.x, 44.0);
+    float dd = length(g + vec2(h21(cid), h21(cid + 7.7)) - fp);
+    if (dd < d1) { d2 = d1; d1 = dd; idc = cid; } else if (dd < d2) d2 = dd;
+  }
+  float edge = d2 - d1, hh = h21(idc + 3.1);
+  vec3 cr = pal(hh * 12.0 + uTime * 0.05);
+  float isCr = step(0.55, hh);
+  float facet = 0.55 + 0.45 * step(0.5, fract((fp.x * (hh - 0.3) + fp.y) * 2.5 + hh * 9.0));   // cut faces catch the light differently
+  float pulse = 0.6 + 0.4 * sin(uTime * (0.5 + hh * 2.0) + hh * 30.0);
+  vec3 c = vec3(0.012, 0.008, 0.03) + vec3(0.02, 0.015, 0.04) * smoothstep(0.0, 0.3, edge);
+  c += cr * cr * isCr * (0.10 + 0.90 * smoothstep(0.0, 0.45, edge)) * facet * pulse;
+  c += cr * exp(-edge * 18.0) * 0.22 * isCr;
+  c += vec3(1.0) * pow(max(0.0, 1.0 - d1 * 3.0), 8.0) * isCr * 0.7 * pulse;
+  return c;
+}
+vec3 skyW(int w, vec3 d){
+  if (w == 1) return skyClouds(d);
+  if (w == 2) return skyOcean(d);
+  if (w == 3) return skyCave(d);
+  return skySpace(d);
+}
+vec3 sky(vec3 d){
+  d = rotSky(d);
+  vec3 c = skyW(uWA, d);
+  if (uWMix > 0.001) c = mix(c, skyW(uWB, d), uWMix);
+  return c;
 }
 
 void main(){
@@ -1156,10 +1278,11 @@ void main(){
   vec3 skyCol = vec3(0.0);
   float sb = uSpeed * 0.0012;
   for (int j = 0; j < 4; j++) {
-    float t = (float(j) + dither) / 4.0;
+    if (j >= uSkyN) break;
+    float t = (float(j) + dither) / float(uSkyN);
     skyCol += sky(normalize(vec3(uv * (1.0 - sb * t) + uLook, F)));
   }
-  skyCol *= 0.25;
+  skyCol *= 1.0 / float(uSkyN);
 
   // Find where this ray meets the tube wall.
   float z0 = 0.0, z1 = -1.0;
@@ -1170,6 +1293,7 @@ void main(){
     z0 = z;
   }
   vec3 col;
+  float zHit = 1.0e9;
   if (z1 < 0.0) {
     col = sceneCol(mod(46.0 / L + uBase, PERIOD)) * 0.22;
   } else {
@@ -1178,6 +1302,7 @@ void main(){
       if (length(uCam + m * zm - uK * zm * zm) > 1.0) z1 = zm; else z0 = zm;
     }
     float z = 0.5 * (z0 + z1);
+    zHit = z;
     vec2 P = uCam + m * z - uK * z * z;
     float a = atan(P.x, -P.y);
     float ndv = clamp(abs(dot(normalize(vec3(m, 1.0)), vec3(normalize(P), 0.0))) * 2.5, 0.0, 1.0);
@@ -1187,13 +1312,29 @@ void main(){
     float blur = uSpeed * 0.017 / L;
     vec3 acc = vec3(0.0);
     for (int j = 0; j < 6; j++) {
-      vec4 s = surf(a, v + (float(j) + dither) / 6.0 * blur, z, ndv);
+      if (j >= uBlurN) break;
+      vec4 s = surf(a, v + (float(j) + dither) / float(uBlurN) * blur, z, ndv);
       acc += mix(skyCol, s.rgb, s.a);
     }
-    col = acc / 6.0;
+    col = acc / float(uBlurN);
     float fog = 1.0 - exp(-z * 0.05);
     col = mix(col, sceneCol(mod(v + uBase, PERIOD)) * 0.10 + skyCol * 0.5, fog * 0.85);
   }
+
+  col *= uLight;
+
+  // Lights to catch: glowing hoops hanging in the slide ahead.
+  for (int r = 0; r < 3; r++) {
+    vec4 R = uRing[r];
+    if (R.w <= 0.0 || R.x <= 0.05 || R.x > zHit) continue;
+    vec2 Pr = uCam + m * R.x - uK * R.x * R.x;
+    float rl = length(Pr - R.yz), dd = abs(rl - 0.28);
+    float w = 0.014 + R.x * 0.006;                        // thicker with distance, so it never thins to nothing
+    float g = exp(-dd * dd / (w * w)) * 1.7 + exp(-dd * 9.0) * 0.25 + exp(-rl * rl * 9.0) * 0.30;
+    float fade = R.w * (1.0 - smoothstep(34.0, 46.0, R.x));
+    col += (vec3(1.0, 0.84, 0.42) + 0.5 * pal(uTime * 0.4 + float(r) * 4.0)) * g * fade;
+  }
+  col += vec3(1.0, 0.9, 0.7) * uFlash * (0.2 + 0.6 * exp(-dot(uv, uv) * 2.5));
 
   float vig = 1.0 - 0.32 * dot(uv, uv);
   col *= vig;
@@ -1208,7 +1349,9 @@ void main(){
 // All sound is generated in the browser: a wind whoosh that follows speed,
 // plus slow evolving pad chords and sparse bell notes.
 window.SlideAudio = (function () {
-  let ctx = null, master, musicBus, whooshGain, whooshFilter, hissGain, padFilter, delay;
+  let ctx = null, master, musicBus, whooshGain, whooshFilter, hissGain, padFilter, delay, wetGain, fbGain, tone;
+  // The world the ride is in colours the sound: key (tr, semitones), brightness, echo, and an overall tone filter.
+  let world = { tr: 0, bright: 1, wet: 0.35, fb: 0.42, tone: 18000 };
   let muted = false, paused = false, timer = null, sleepTimer = 0;
   let nextChord = 0, nextNote = 0, chordIdx = 0, melodyPos = 2;
 
@@ -1234,7 +1377,8 @@ window.SlideAudio = (function () {
     comp.threshold.value = -16; comp.ratio.value = 4;
     master = ctx.createGain();
     master.gain.value = muted ? 0 : 0.9;
-    master.connect(comp).connect(ctx.destination);
+    tone = ctx.createBiquadFilter(); tone.type = 'lowpass'; tone.frequency.value = world.tone; tone.Q.value = 0.3;
+    master.connect(tone).connect(comp).connect(ctx.destination);
 
     // Whoosh: looped noise through a band-pass that opens with speed.
     const len = ctx.sampleRate * 2, buf = ctx.createBuffer(1, len, ctx.sampleRate), data = buf.getChannelData(0);
@@ -1253,8 +1397,8 @@ window.SlideAudio = (function () {
     musicBus = ctx.createGain(); musicBus.gain.value = 0.55;
     padFilter = ctx.createBiquadFilter(); padFilter.type = 'lowpass'; padFilter.frequency.value = 900; padFilter.Q.value = 0.5;
     delay = ctx.createDelay(1.5); delay.delayTime.value = 0.42;
-    const fb = ctx.createGain(); fb.gain.value = 0.42;
-    const wet = ctx.createGain(); wet.gain.value = 0.35;
+    const fb = fbGain = ctx.createGain(); fb.gain.value = world.fb;
+    const wet = wetGain = ctx.createGain(); wet.gain.value = world.wet;
     const dlp = ctx.createBiquadFilter(); dlp.type = 'lowpass'; dlp.frequency.value = 2200;
     delay.connect(dlp).connect(fb).connect(delay);
     dlp.connect(wet).connect(musicBus);
@@ -1295,11 +1439,11 @@ window.SlideAudio = (function () {
       const c = CHORDS[chordIdx], dur = 9 + Math.random() * 4;
       c.notes.forEach((n, i) => {
         if (Math.random() < 0.15) return;                       // leave notes out now and then
-        const f = midi(n + (Math.random() < 0.2 ? 12 : 0));
+        const f = midi(n + world.tr + (Math.random() < 0.2 ? 12 : 0));
         voice(padFilter, 'sawtooth', f, nextChord + i * 0.3, 3.5, dur - 4, 5.5, 0.030, -7);
         voice(padFilter, 'triangle', f, nextChord + i * 0.3, 3.5, dur - 4, 5.5, 0.045, 6);
       });
-      voice(musicBus, 'sine', midi(c.bass), nextChord, 2.5, dur - 3, 4, 0.16, 0);
+      voice(musicBus, 'sine', midi(c.bass + world.tr), nextChord, 2.5, dur - 3, 4, 0.16, 0);
       const opts = NEXT[chordIdx];
       chordIdx = opts[Math.floor(Math.random() * opts.length)];
       nextChord += dur;
@@ -1307,7 +1451,7 @@ window.SlideAudio = (function () {
     while (nextNote < horizon) {
       melodyPos += Math.floor(Math.random() * 5) - 2;
       melodyPos = Math.max(0, Math.min(SCALE.length - 1, melodyPos));
-      const f = midi(SCALE[melodyPos]), g = 0.05 + Math.random() * 0.04;
+      const f = midi(SCALE[melodyPos] + world.tr), g = 0.05 + Math.random() * 0.04;
       [musicBus, delay].forEach((dst) => {
         voice(dst, 'sine', f, nextNote, 0.02, 0.05, 2.2, g, 0);
         voice(dst, 'triangle', f * 2, nextNote, 0.01, 0.02, 0.9, g * 0.25, 3);
@@ -1324,7 +1468,7 @@ window.SlideAudio = (function () {
     whooshFilter.frequency.setTargetAtTime(150 + n * 600, t, 0.12);
     whooshGain.gain.setTargetAtTime(0.006 + n * n * 0.045, t, 0.12);
     hissGain.gain.setTargetAtTime(n * n * n * 0.006, t, 0.12);
-    padFilter.frequency.setTargetAtTime(750 + n * 900, t, 0.5);
+    padFilter.frequency.setTargetAtTime((750 + n * 900) * world.bright, t, 0.5);
   }
   function setMuted(m) {
     muted = m;
@@ -1332,7 +1476,27 @@ window.SlideAudio = (function () {
     apply();
   }
   function pause(p) { paused = !!p; apply(); }
-  return { init, setSpeed, setMuted, pause, get muted() { return muted; }, get state() { return ctx ? ctx.state : 'none'; } };
+  // Move the sound into another world over a few seconds. New chords pick up the new key as they come.
+  function setWorld(w) {
+    world = w;
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    wetGain.gain.setTargetAtTime(w.wet, t, 2); fbGain.gain.setTargetAtTime(w.fb, t, 2);
+    tone.frequency.setTargetAtTime(w.tone, t, 2);
+  }
+  // A short rising bell figure, for catching a light. k: how many in a row, big: the fifth-in-a-row flourish.
+  function chime(k, big) {
+    if (!ctx || muted || paused || ctx.state !== 'running') return;
+    const t = ctx.currentTime + 0.01, start = 2 + (k % 5), count = big ? 6 : 3;
+    for (let i = 0; i < count; i++) {
+      const f = midi(SCALE[Math.min(SCALE.length - 1, start + i)] + world.tr);
+      [musicBus, delay].forEach((dst) => {
+        voice(dst, 'sine', f, t + i * 0.075, 0.01, 0.04, 1.4, 0.09, 0);
+        voice(dst, 'triangle', f * 2, t + i * 0.075, 0.01, 0.02, 0.6, 0.03, 4);
+      });
+    }
+  }
+  return { init, setSpeed, setMuted, pause, setWorld, chime, get muted() { return muted; }, get state() { return ctx ? ctx.state : 'none'; } };
 })();
 
 </script>
@@ -1349,6 +1513,49 @@ window.SlideAudio = (function () {
   const K_MAX = 0.03;                       // strongest bend
   const DEAD_STEER = 3, MAX_STEER = 28;     // degrees of tilt
   const DEAD_PITCH = 4, MAX_PITCH = 26;
+
+  // ---------- settings (remembered on this device) ----------
+  const load = (k, d) => { try { const v = localStorage.getItem('slide.' + k); return v === null ? d : v; } catch (e) { return d; } };
+  const save = (k, v) => { try { localStorage.setItem('slide.' + k, v); } catch (e) {} };
+  const FEEL = { gentle: 1.35, normal: 1, sharp: 0.72 };             // how far the device must tilt for full effect
+  // Picture quality: sharpness cap, motion-blur samples, sky samples, and a 30-a-second cap to save battery.
+  const QUALITY = {
+    beautiful: { scale: 1.5, blur: 6, sky: 4, cap30: false },         // the original picture
+    balanced:  { scale: 1.2, blur: 4, sky: 2, cap30: false },
+    saver:     { scale: 1.0, blur: 2, sky: 1, cap30: true },
+  };
+  // Colour themes: 12 colours the slide cycles through, two accent-panel colours, and a swatch for the button.
+  const THEMES = {
+    bubblegum: { name: 'Bubblegum', sw: '#ff5fb7,#9a4bff,#4f7bff', acc: [1, .5, .1, 1, .86, .22],
+      pal: [1,.36,.72, 1,.10,.78, .60,.26,1, .22,.38,1, .20,.85,1, .50,.30,1, 1,.20,.85, 1,.50,.75, .30,.45,1, .35,1,.70, .72,.30,1, 1,.28,.62] },
+    ocean: { name: 'Deep Ocean', sw: '#0b4dff,#00c2f0,#27e6cc', acc: [.6, 1, .9, .9, 1, 1],
+      pal: [.10,.45,1, 0,.75,.95, .10,.30,.85, .15,.90,.80, .55,1,.90, .20,.40,1, 0,.65,1, .25,.80,.95, .12,.28,.75, .70,.95,1, .30,.50,1, 0,.85,.75] },
+    lava: { name: 'Lava', sw: '#d91420,#ff6a00,#ffe14d', acc: [1, .95, .5, 1, 1, .85],
+      pal: [1,.25,.05, 1,.45,0, .85,.08,.10, 1,.65,.10, 1,.90,.30, .95,.20,.15, 1,.35,0, .75,.05,.25, 1,.55,.05, 1,1,.55, .90,.15,.05, 1,.30,.20] },
+    aurora: { name: 'Northern Lights', sw: '#26ff8c,#1ad9c0,#7a4dff', acc: [.7, 1, .6, 1, .6, .9],
+      pal: [.15,1,.55, .10,.85,.75, .45,.30,1, .20,1,.40, .80,.40,1, .10,.70,.90, .30,1,.65, .55,.25,.95, .10,.95,.80, 1,.45,.85, .25,.90,.50, .35,.45,1] },
+    rainbow: { name: 'Rainbow', sw: '#ff3b30,#ffd60a,#34c759,#0a84ff,#bf5af2', acc: [1, 1, 1, 1, .95, .6],
+      pal: [1,.15,.15, 1,.50,.05, 1,.88,.10, .60,1,.10, .15,.95,.25, .10,1,.65, .10,.90,1, .10,.55,1, .20,.25,1, .55,.20,1, .95,.15,.90, 1,.15,.50] },
+    night: { name: 'Night', sw: '#1c2260,#3a2c7a,#6f7fd9', acc: [.6, .7, 1, .9, .85, 1],
+      pal: [.20,.22,.55, .30,.20,.60, .12,.18,.45, .25,.35,.70, .55,.65,1, .18,.15,.45, .28,.25,.62, .15,.25,.55, .22,.20,.50, .75,.70,1, .20,.28,.60, .32,.22,.55] },
+  };
+  // Worlds outside the slide: light tint, and how each one colours the sound.
+  const WORLDS = [
+    { name: 'Deep space',       short: 'Space',  light: [1, 1, 1],          audio: { tr: 0,  bright: 1,    wet: 0.35, fb: 0.42, tone: 18000 } },
+    { name: 'Above the clouds', short: 'Clouds', light: [1.08, 1.02, 0.96], audio: { tr: 5,  bright: 1.5,  wet: 0.25, fb: 0.30, tone: 18000 } },
+    { name: 'Underwater',       short: 'Ocean',  light: [0.80, 1.0, 1.08],  audio: { tr: -2, bright: 0.6,  wet: 0.45, fb: 0.50, tone: 1500 } },
+    { name: 'Crystal cave',     short: 'Cave',   light: [0.95, 0.92, 1.10], audio: { tr: -5, bright: 0.85, wet: 0.60, fb: 0.62, tone: 9000 } },
+  ];
+  const WORLD_SECS = 80, WORLD_FADE = 10;    // a journey spends this long in each world, fading into the next at the end
+  const cfg = {
+    invx: load('invx', '0'), invy: load('invy', '0'), muted: load('muted', '0'), feel: load('feel', 'normal'),
+    theme: load('theme', 'bubblegum'), world: load('world', 'journey'), rings: load('rings', '0'),
+    quality: load('quality', 'beautiful'), fps: load('fps', '0'),
+  };
+  if (!FEEL[cfg.feel]) cfg.feel = 'normal';
+  if (!THEMES[cfg.theme]) cfg.theme = 'bubblegum';
+  if (cfg.world !== 'journey' && !WORLDS[+cfg.world]) cfg.world = 'journey';
+  if (!QUALITY[cfg.quality]) cfg.quality = 'beautiful';
 
   // ---------- WebGL ----------
   const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
@@ -1374,7 +1581,8 @@ window.SlideAudio = (function () {
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     const loc = gl.getAttribLocation(prog, 'p');
     gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    ['uRes', 'uTime', 'uBase', 'uFrac', 'uSpeed', 'uRoll', 'uYaw', 'uSkyPitch', 'uK', 'uCam', 'uLook']
+    ['uRes', 'uTime', 'uBase', 'uFrac', 'uSpeed', 'uRoll', 'uYaw', 'uSkyPitch', 'uK', 'uCam', 'uLook',
+     'uPal', 'uAccA', 'uAccB', 'uHue', 'uBlurN', 'uSkyN', 'uWA', 'uWB', 'uWMix', 'uLight', 'uRing', 'uFlash']
       .forEach((n) => { U[n] = gl.getUniformLocation(prog, n); });
     gl.viewport(0, 0, canvas.width, canvas.height);
     glReady = true; dirty = true;
@@ -1384,7 +1592,8 @@ window.SlideAudio = (function () {
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); glReady = false; });
   canvas.addEventListener('webglcontextrestored', () => { try { setupGL(); } catch (e) { console.error(e); } });
 
-  const scale0 = Math.min(window.devicePixelRatio || 1, 1.5);
+  let Q = QUALITY[cfg.quality];
+  let scale0 = Math.min(window.devicePixelRatio || 1, Q.scale);
   let scale = scale0;                       // lowered automatically if frames run slow
   function resize() {
     const w = Math.max(1, Math.round(canvas.clientWidth * scale)), h = Math.max(1, Math.round(canvas.clientHeight * scale));
@@ -1413,21 +1622,20 @@ window.SlideAudio = (function () {
   layout();
 
   // ---------- state ----------
-  const S = { running: false, started: false, speed: V_START, dist: 290, steer: 0, pitch: 0, yaw: 0, time: 0, tilt: false, input: 'none' };
+  const S = { running: false, started: false, speed: V_START, dist: 290, steer: 0, pitch: 0, yaw: 0, time: 0, tilt: false, input: 'none',
+    worldT: 0, wa: 0, wb: 0, wmix: 0, hue: 0, lights: 0 };
   window.__slide = S;
 
   // ---------- input: tilt ----------
-  const tilt = { x: 0, y: 0, live: false, zero: null, raw: null, n: 0, at: 0 };
+  const tilt = { x: 0, y: 0, live: false, zero: null, raw: null, n: 0, at: 0, hold: false };
   const SETTLE = 8;        // steady readings to take before fixing neutral
   const STALE_MS = 600;    // readings older than this are ignored, so a stopped sensor cannot keep steering
   // Forget neutral and the smoothed reading together: after the view turns, the old smoothed
   // reading is in the old axes and would give a wrong neutral that keeps steering or accelerating.
   function resetTilt() { tilt.zero = null; tilt.raw = null; tilt.n = 0; tilt.x = tilt.y = 0; }
-  let invX = false, invY = false;
-  try { invX = localStorage.getItem('slide.invx') === '1'; invY = localStorage.getItem('slide.invy') === '1'; } catch (e) {}
-  $('invx').checked = invX; $('invy').checked = invY;
-  $('invx').onchange = (e) => { invX = e.target.checked; try { localStorage.setItem('slide.invx', invX ? '1' : '0'); } catch (x) {} };
-  $('invy').onchange = (e) => { invY = e.target.checked; try { localStorage.setItem('slide.invy', invY ? '1' : '0'); } catch (x) {} };
+  $('invx').onchange = (e) => setCfg('invx', e.target.checked ? '1' : '0');
+  $('invy').onchange = (e) => setCfg('invy', e.target.checked ? '1' : '0');
+  $('ringsOpt').onchange = (e) => setCfg('rings', e.target.checked ? '1' : '0');
 
   function screenAngle() {
     if (typeof window.orientation === 'number') return window.orientation;
@@ -1455,7 +1663,7 @@ window.SlideAudio = (function () {
     else { tilt.raw[0] += (sx - tilt.raw[0]) * 0.25; tilt.raw[1] += (sy - tilt.raw[1]) * 0.25; tilt.raw[2] += (sz - tilt.raw[2]) * 0.25; }
     tilt.live = true; S.tilt = true; tilt.at = performance.now();
     if (!tilt.zero) {
-      if (++tilt.n < SETTLE) return;        // let the reading settle before calling it neutral
+      if (++tilt.n < SETTLE || tilt.hold) return;   // let the reading settle; the Ready screen sets neutral itself
       // Browsers disagree on the sign of this reading. The screen is never facing the floor
       // while someone is looking at it, so use that to pick the sign, then remember neutral.
       const sign = (tilt.raw[1] + tilt.raw[2]) > 0 ? -1 : 1;
@@ -1466,8 +1674,8 @@ window.SlideAudio = (function () {
     let ds = (a.steer - tilt.zero.steer) * 180 / Math.PI;
     let dp = a.pitch - tilt.zero.pitch;
     dp = Math.atan2(Math.sin(dp), Math.cos(dp)) * 180 / Math.PI;
-    tilt.x = shape(ds, DEAD_STEER, MAX_STEER) * (invX ? -1 : 1);
-    tilt.y = shape(dp, DEAD_PITCH, MAX_PITCH) * (invY ? -1 : 1);
+    tilt.x = shape(ds, DEAD_STEER, MAX_STEER * FEEL[cfg.feel]) * (cfg.invx === '1' ? -1 : 1);
+    tilt.y = shape(dp, DEAD_PITCH, MAX_PITCH * FEEL[cfg.feel]) * (cfg.invy === '1' ? -1 : 1);
   }
   // Gravity direction in screen axes (x right, y up, z toward the viewer).
   function angles(v, sign) {
@@ -1533,13 +1741,150 @@ window.SlideAudio = (function () {
     toastEl.textContent = text; toastEl.classList.add('show');
     clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove('show'), ms || 2600);
   }
-  function toggleMute() {
-    SlideAudio.setMuted(!SlideAudio.muted);
-    const label = SlideAudio.muted ? 'Turn sound on' : 'Mute sound';
-    $('mute').setAttribute('aria-label', label); $('mute').title = label;
-    $('muteIcon').setAttribute('d', SlideAudio.muted ? 'M15.5 9.5l5 5M20.5 9.5l-5 5' : 'M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11');
-  }
+  function toggleMute() { setCfg('muted', cfg.muted === '1' ? '0' : '1'); }
   $('mute').onclick = toggleMute;
+
+  // ---------- settings: one place that applies, remembers and shows every choice ----------
+  const ONOFF = [['0', 'Off'], ['1', 'On']];
+  const ROWS = [
+    ['Colors', 'theme', Object.keys(THEMES).map((k) => [k, THEMES[k].name]), true],
+    ['World outside', 'world', [['journey', 'Journey']].concat(WORLDS.map((w, i) => [String(i), w.short]))],
+    ['Picture', 'quality', [['beautiful', 'Beautiful'], ['balanced', 'Balanced'], ['saver', 'Battery saver']]],
+    ['Tilt feel', 'feel', [['gentle', 'Gentle'], ['normal', 'Normal'], ['sharp', 'Sharp']]],
+    ['Lights to catch', 'rings', ONOFF],
+    ['Flip steering', 'invx', ONOFF],
+    ['Flip forward / back', 'invy', ONOFF],
+    ['Sound', 'muted', [['0', 'On'], ['1', 'Off']]],
+    ['Frame rate readout', 'fps', ONOFF],
+  ];
+  function chip(key, val, text) {
+    const b = document.createElement('button');
+    b.className = 'chip'; b.dataset.key = key; b.dataset.val = val; b.textContent = text;
+    if (key === 'theme') { const d = document.createElement('i'); d.style.background = 'linear-gradient(135deg,' + THEMES[val].sw + ')'; b.prepend(d); }
+    return b;
+  }
+  ROWS.forEach(([label, key, opts, wide]) => {
+    const cell = document.createElement('div'), name = document.createElement('span'), seg = document.createElement('div');
+    cell.className = 'cell' + (wide ? ' wide' : ''); name.textContent = label; seg.className = 'seg';
+    opts.forEach(([v, t]) => seg.appendChild(chip(key, v, t)));
+    cell.append(name, seg); $('settings').appendChild(cell);
+  });
+  Object.keys(THEMES).forEach((k) => $('themes').appendChild(chip('theme', k, THEMES[k].name)));
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('button[data-key]');
+    if (b) setCfg(b.dataset.key, b.dataset.val);
+  });
+  const palArr = new Float32Array(36), accArr = new Float32Array(6);
+  function applyCfg(key) {
+    if (key === 'muted') {
+      const m = cfg.muted === '1', label = m ? 'Turn sound on' : 'Mute sound';
+      SlideAudio.setMuted(m);
+      $('mute').setAttribute('aria-label', label); $('mute').title = label;
+      $('muteIcon').setAttribute('d', m ? 'M15.5 9.5l5 5M20.5 9.5l-5 5' : 'M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11');
+    } else if (key === 'theme') { palArr.set(THEMES[cfg.theme].pal); accArr.set(THEMES[cfg.theme].acc); }
+    else if (key === 'quality') {
+      Q = QUALITY[cfg.quality];
+      scale0 = Math.min(window.devicePixelRatio || 1, Q.scale); scale = scale0;
+      scaleLocked = false; firstSlowMean = 0; frames = slow = sum = 0;
+    } else if (key === 'rings') { ring.list = []; $('lights').hidden = !(cfg.rings === '1' && S.started); }
+    else if (key === 'fps') $('fps').hidden = cfg.fps !== '1';
+    $('invx').checked = cfg.invx === '1'; $('invy').checked = cfg.invy === '1'; $('ringsOpt').checked = cfg.rings === '1';
+    document.querySelectorAll('button[data-key]').forEach((b) => {
+      const on = cfg[b.dataset.key] === b.dataset.val;
+      b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
+    });
+    dirty = true;
+  }
+  function setCfg(key, val) { cfg[key] = val; save(key, val); applyCfg(key); }
+
+  // ---------- worlds ----------
+  let worldNow = 0;
+  const light = [1, 1, 1];
+  function stepWorld(dt) {
+    if (cfg.world !== 'journey') { S.wa = S.wb = +cfg.world; S.wmix = 0; }
+    else {
+      if (S.running) S.worldT += dt;
+      const p = S.worldT / WORLD_SECS, i = Math.floor(p), e = clamp((p - i - (1 - WORLD_FADE / WORLD_SECS)) / (WORLD_FADE / WORLD_SECS), 0, 1);
+      S.wa = i % WORLDS.length; S.wb = (i + 1) % WORLDS.length; S.wmix = e * e * (3 - 2 * e);
+    }
+    const now = S.wmix > 0.5 ? S.wb : S.wa;
+    if (now !== worldNow) {
+      worldNow = now; SlideAudio.setWorld(WORLDS[now].audio);
+      if (S.started && cfg.world === 'journey') toast(WORLDS[now].name, 3500);
+    }
+    const A = WORLDS[S.wa].light, B = WORLDS[S.wb].light, boost = ring.rush > 0 ? 1.12 : 1;
+    for (let k = 0; k < 3; k++) light[k] = (A[k] + (B[k] - A[k]) * S.wmix) * boost;
+  }
+
+  // ---------- lights to catch ----------
+  // Hoops hang in the slide ahead: left, middle or right. Steer through one for a burst of colour
+  // and a bell. Missing one does nothing. Every fifth in a row sets the whole slide spinning colours.
+  const RING_SIDE = 0.36, RING_R = 0.28, RING_Y = -0.45, CAM_SWAY = 0.22;   // RING_R matches the hoop radius in shader.js
+  const ring = { list: [], streak: 0, flash: 0, rush: 0 };
+  const ringArr = new Float32Array(12);
+  S.rings = ring;
+  function stepRings(dt) {
+    ring.flash *= Math.exp(-dt * 3.5);
+    if (ring.rush > 0) { ring.rush -= dt; S.hue = (S.hue + dt * 5) % 12; }
+    ringArr.fill(0);
+    if (cfg.rings !== '1' || !S.started) return;
+    if (S.running) {
+      let last = ring.list.length ? ring.list[ring.list.length - 1].d : S.dist + 40;
+      while (ring.list.length < 3) {
+        last += 55 + Math.random() * 50;
+        ring.list.push({ d: last, cx: [-RING_SIDE, 0, RING_SIDE][Math.floor(Math.random() * 3)], done: false });
+      }
+      for (const r of ring.list) {
+        if (r.done || r.d - S.dist > 0.3) continue;
+        r.done = true;
+        if (Math.abs(S.steer * CAM_SWAY - r.cx) < RING_R * 0.95) {
+          S.lights++; ring.streak++;
+          const big = ring.streak % 5 === 0;
+          ring.flash = big ? 1 : 0.6; if (big) ring.rush = 4;
+          SlideAudio.chime(ring.streak, big);
+          $('lights').textContent = '\u2728 ' + S.lights;
+        } else ring.streak = 0;
+      }
+      ring.list = ring.list.filter((r) => r.d - S.dist > -0.5);
+    }
+    // The hoops are drawn as if steering right moves the rider right, which is how it feels.
+    ring.list.slice(0, 3).forEach((r, i) => ringArr.set([r.d - S.dist, r.cx - 2 * S.steer * CAM_SWAY, RING_Y, r.done ? 0 : 1], i * 4));
+  }
+
+  // ---------- Ready, Set, Slide ----------
+  // A bubble follows the tilt of the device. Held steady for a moment, it settles in the middle,
+  // that grip becomes neutral, and the ride begins. Tap to skip; no tilt sensor skips it by itself.
+  function ready() {
+    const el = $('ready'), dot = $('bubble');
+    const wrap = (r) => Math.atan2(Math.sin(r), Math.cos(r));
+    el.hidden = false; tilt.hold = true; resetTilt();
+    return new Promise((done) => {
+      const t0 = performance.now();
+      let steadySince = 0, ref = null, over = false;
+      const finish = (zero) => {
+        if (over) return;
+        over = true; clearInterval(id); el.hidden = true; el.onclick = null; tilt.hold = false;
+        if (zero) tilt.zero = zero; else resetTilt();
+        done();
+      };
+      el.onclick = () => finish(null);
+      const id = setInterval(() => {
+        const now = performance.now();
+        if (!tilt.live || now - tilt.at > STALE_MS) { if (now - t0 > 1200) finish(null); return; }
+        if (!tilt.raw || tilt.n < SETTLE) return;
+        const sign = (tilt.raw[1] + tilt.raw[2]) > 0 ? -1 : 1, a = angles(tilt.raw, sign);
+        if (!ref) ref = { steer: a.steer, pitch: a.pitch };
+        ref.steer += (a.steer - ref.steer) * 0.07; ref.pitch += wrap(a.pitch - ref.pitch) * 0.07;
+        const dx = (a.steer - ref.steer) * 180 / Math.PI, dy = wrap(a.pitch - ref.pitch) * 180 / Math.PI;
+        dot.style.transform = 'translate(' + clamp(dx * 5, -70, 70) + 'px,' + clamp(-dy * 5, -70, 70) + 'px)';
+        const steady = Math.hypot(dx, dy) < 2.5;
+        if (!steady) steadySince = 0; else if (!steadySince) steadySince = now;
+        el.classList.toggle('steady', steady);
+        if ((steadySince && now - steadySince > 700) || now - t0 > 6000) finish({ sign, steer: a.steer, pitch: a.pitch });
+      }, 33);
+    });
+  }
+
   // Pause: freezes the ride and the sound; the same button resumes.
   function setPaused(p) {
     if (!S.started) return;
@@ -1552,6 +1897,7 @@ window.SlideAudio = (function () {
     lastT = 0; dirty = true;
   }
   $('pause').onclick = () => setPaused(S.running);
+  $('resume').onclick = () => setPaused(false);
   $('recenter').onclick = recenter;
   // Turn button: each tap turns the picture a quarter turn, then re-centers tilt for the new grip.
   $('turn').onclick = () => {
@@ -1612,8 +1958,11 @@ window.SlideAudio = (function () {
     } catch (e) { denied = true; }
     if (!denied && !window.SLIDE_NO_TILT) addEventListener('devicemotion', onMotion);
     keepAwake();
-    resetTilt();
-    intro.hidden = true; S.running = true; S.started = true; $('pause').hidden = false;
+    intro.hidden = true;
+    const noTilt = denied || window.SLIDE_NO_TILT;
+    if (coarse && !noTilt) await ready(); else resetTilt();
+    S.running = true; S.started = true; $('pause').hidden = false; lastT = 0;
+    $('lights').hidden = cfg.rings !== '1';
     if (window.SLIDE_NO_TILT) toast('Drag on the screen to steer: up to dive and speed up, down to climb and slow down.', 7000);
     else if (denied) toast('Tilt was not allowed. Drag on the screen to steer. To turn tilt on, reload the page, tap Start, then Allow.', 9000);
     else setTimeout(() => { if (S.running && !tilt.live) toast('No tilt sensor found. Drag on the screen or use the arrow keys.', 6000); }, 1500);
@@ -1635,12 +1984,22 @@ window.SlideAudio = (function () {
     if (scale > 0.6) scale = Math.max(0.6, scale * 0.8);
     else if (mean > firstSlowMean * 0.9) { scale = scale0; scaleLocked = true; }
   }
+  // Frame-rate readout, off unless switched on in the settings.
+  let meterT = 0, meterN = 0;
+  function meter(t) {
+    meterN++;
+    if (t - meterT < 500) return;
+    if (cfg.fps === '1' && meterT) $('fps').textContent = Math.round(meterN * 1000 / (t - meterT)) + ' fps \u00b7 ' + canvas.width + '\u00d7' + canvas.height + ' \u00b7 ' + cfg.quality;
+    meterT = t; meterN = 0;
+  }
   function frame(t) {
     requestAnimationFrame(frame);
     const paused = S.started && !S.running;
     if (!glReady || (paused && !dirty)) { lastT = 0; return; }   // paused: keep the last picture, draw nothing
+    if (Q.cap30 && lastT && t - lastT < 31) return;              // battery saver: 30 pictures a second
     const dt = paused ? 0 : lastT ? Math.min((t - lastT) / 1000, 0.05) : 0.016;
-    if (lastT && S.running && !scaleLocked) adaptScale(t - lastT);
+    if (lastT && S.running && !scaleLocked && !Q.cap30) adaptScale(t - lastT);
+    meter(t);
     lastT = t;
     resize();
     dirty = false;
@@ -1655,6 +2014,8 @@ window.SlideAudio = (function () {
     if (S.running || !S.started) S.time += dt;
     const kx = S.steer * K_MAX, ky = -S.pitch * K_MAX;
     S.yaw += 2 * kx * v * dt;
+    stepWorld(dt);
+    stepRings(dt);
 
     const rings = S.dist / L, base = Math.floor(rings);
     gl.uniform2f(U.uRes, canvas.width, canvas.height);
@@ -1668,10 +2029,23 @@ window.SlideAudio = (function () {
     gl.uniform2f(U.uK, kx, ky);
     gl.uniform2f(U.uCam, -S.steer * 0.22, -0.5);
     gl.uniform2f(U.uLook, kx * 7, ky * 7 + 0.06);
+    gl.uniform3fv(U.uPal, palArr);
+    gl.uniform3f(U.uAccA, accArr[0], accArr[1], accArr[2]);
+    gl.uniform3f(U.uAccB, accArr[3], accArr[4], accArr[5]);
+    gl.uniform1f(U.uHue, S.hue);
+    gl.uniform1i(U.uBlurN, Q.blur);
+    gl.uniform1i(U.uSkyN, Q.sky);
+    gl.uniform1i(U.uWA, S.wa);
+    gl.uniform1i(U.uWB, S.wb);
+    gl.uniform1f(U.uWMix, S.wmix);
+    gl.uniform3f(U.uLight, light[0], light[1], light[2]);
+    gl.uniform4fv(U.uRing, ringArr);
+    gl.uniform1f(U.uFlash, ring.flash);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     if (S.running) SlideAudio.setSpeed((S.speed - V_MIN) / (V_MAX - V_MIN));
   }
+  Object.keys(cfg).forEach(applyCfg);
   requestAnimationFrame(frame);
 })();
 
@@ -1704,6 +2078,13 @@ window.SlideAudio = (function () {
       });
     }
   } catch (e) { console.warn('home-screen guide skipped', e); }
+  // Keep a copy on the device so the ride starts with no signal (sw.js). Web addresses only,
+  // and not the single-file copy, which has no sw.js beside it (A2HS_IMG marks that copy).
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !window.A2HS_IMG) {
+    navigator.serviceWorker.register('sw.js').then(function () { return navigator.serviceWorker.ready; })
+      .then(function () { document.getElementById('offline').hidden = false; })
+      .catch(function (e) { console.warn('offline copy not saved', e); });
+  }
 </script>
 </body>
 </html>

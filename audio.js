@@ -1,7 +1,9 @@
 // All sound is generated in the browser: a wind whoosh that follows speed,
 // plus slow evolving pad chords and sparse bell notes.
 window.SlideAudio = (function () {
-  let ctx = null, master, musicBus, whooshGain, whooshFilter, hissGain, padFilter, delay;
+  let ctx = null, master, musicBus, whooshGain, whooshFilter, hissGain, padFilter, delay, wetGain, fbGain, tone;
+  // The world the ride is in colours the sound: key (tr, semitones), brightness, echo, and an overall tone filter.
+  let world = { tr: 0, bright: 1, wet: 0.35, fb: 0.42, tone: 18000 };
   let muted = false, paused = false, timer = null, sleepTimer = 0;
   let nextChord = 0, nextNote = 0, chordIdx = 0, melodyPos = 2;
 
@@ -27,7 +29,8 @@ window.SlideAudio = (function () {
     comp.threshold.value = -16; comp.ratio.value = 4;
     master = ctx.createGain();
     master.gain.value = muted ? 0 : 0.9;
-    master.connect(comp).connect(ctx.destination);
+    tone = ctx.createBiquadFilter(); tone.type = 'lowpass'; tone.frequency.value = world.tone; tone.Q.value = 0.3;
+    master.connect(tone).connect(comp).connect(ctx.destination);
 
     // Whoosh: looped noise through a band-pass that opens with speed.
     const len = ctx.sampleRate * 2, buf = ctx.createBuffer(1, len, ctx.sampleRate), data = buf.getChannelData(0);
@@ -46,8 +49,8 @@ window.SlideAudio = (function () {
     musicBus = ctx.createGain(); musicBus.gain.value = 0.55;
     padFilter = ctx.createBiquadFilter(); padFilter.type = 'lowpass'; padFilter.frequency.value = 900; padFilter.Q.value = 0.5;
     delay = ctx.createDelay(1.5); delay.delayTime.value = 0.42;
-    const fb = ctx.createGain(); fb.gain.value = 0.42;
-    const wet = ctx.createGain(); wet.gain.value = 0.35;
+    const fb = fbGain = ctx.createGain(); fb.gain.value = world.fb;
+    const wet = wetGain = ctx.createGain(); wet.gain.value = world.wet;
     const dlp = ctx.createBiquadFilter(); dlp.type = 'lowpass'; dlp.frequency.value = 2200;
     delay.connect(dlp).connect(fb).connect(delay);
     dlp.connect(wet).connect(musicBus);
@@ -88,11 +91,11 @@ window.SlideAudio = (function () {
       const c = CHORDS[chordIdx], dur = 9 + Math.random() * 4;
       c.notes.forEach((n, i) => {
         if (Math.random() < 0.15) return;                       // leave notes out now and then
-        const f = midi(n + (Math.random() < 0.2 ? 12 : 0));
+        const f = midi(n + world.tr + (Math.random() < 0.2 ? 12 : 0));
         voice(padFilter, 'sawtooth', f, nextChord + i * 0.3, 3.5, dur - 4, 5.5, 0.030, -7);
         voice(padFilter, 'triangle', f, nextChord + i * 0.3, 3.5, dur - 4, 5.5, 0.045, 6);
       });
-      voice(musicBus, 'sine', midi(c.bass), nextChord, 2.5, dur - 3, 4, 0.16, 0);
+      voice(musicBus, 'sine', midi(c.bass + world.tr), nextChord, 2.5, dur - 3, 4, 0.16, 0);
       const opts = NEXT[chordIdx];
       chordIdx = opts[Math.floor(Math.random() * opts.length)];
       nextChord += dur;
@@ -100,7 +103,7 @@ window.SlideAudio = (function () {
     while (nextNote < horizon) {
       melodyPos += Math.floor(Math.random() * 5) - 2;
       melodyPos = Math.max(0, Math.min(SCALE.length - 1, melodyPos));
-      const f = midi(SCALE[melodyPos]), g = 0.05 + Math.random() * 0.04;
+      const f = midi(SCALE[melodyPos] + world.tr), g = 0.05 + Math.random() * 0.04;
       [musicBus, delay].forEach((dst) => {
         voice(dst, 'sine', f, nextNote, 0.02, 0.05, 2.2, g, 0);
         voice(dst, 'triangle', f * 2, nextNote, 0.01, 0.02, 0.9, g * 0.25, 3);
@@ -117,7 +120,7 @@ window.SlideAudio = (function () {
     whooshFilter.frequency.setTargetAtTime(150 + n * 600, t, 0.12);
     whooshGain.gain.setTargetAtTime(0.006 + n * n * 0.045, t, 0.12);
     hissGain.gain.setTargetAtTime(n * n * n * 0.006, t, 0.12);
-    padFilter.frequency.setTargetAtTime(750 + n * 900, t, 0.5);
+    padFilter.frequency.setTargetAtTime((750 + n * 900) * world.bright, t, 0.5);
   }
   function setMuted(m) {
     muted = m;
@@ -125,5 +128,25 @@ window.SlideAudio = (function () {
     apply();
   }
   function pause(p) { paused = !!p; apply(); }
-  return { init, setSpeed, setMuted, pause, get muted() { return muted; }, get state() { return ctx ? ctx.state : 'none'; } };
+  // Move the sound into another world over a few seconds. New chords pick up the new key as they come.
+  function setWorld(w) {
+    world = w;
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    wetGain.gain.setTargetAtTime(w.wet, t, 2); fbGain.gain.setTargetAtTime(w.fb, t, 2);
+    tone.frequency.setTargetAtTime(w.tone, t, 2);
+  }
+  // A short rising bell figure, for catching a light. k: how many in a row, big: the fifth-in-a-row flourish.
+  function chime(k, big) {
+    if (!ctx || muted || paused || ctx.state !== 'running') return;
+    const t = ctx.currentTime + 0.01, start = 2 + (k % 5), count = big ? 6 : 3;
+    for (let i = 0; i < count; i++) {
+      const f = midi(SCALE[Math.min(SCALE.length - 1, start + i)] + world.tr);
+      [musicBus, delay].forEach((dst) => {
+        voice(dst, 'sine', f, t + i * 0.075, 0.01, 0.04, 1.4, 0.09, 0);
+        voice(dst, 'triangle', f * 2, t + i * 0.075, 0.01, 0.02, 0.6, 0.03, 4);
+      });
+    }
+  }
+  return { init, setSpeed, setMuted, pause, setWorld, chime, get muted() { return muted; }, get state() { return ctx ? ctx.state : 'none'; } };
 })();

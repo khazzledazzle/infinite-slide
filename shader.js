@@ -17,6 +17,18 @@ uniform float uSkyPitch;
 uniform vec2  uK;        // how hard the slide bends (x: right, y: up)
 uniform vec2  uCam;
 uniform vec2  uLook;
+uniform vec3  uPal[12];  // colour theme
+uniform vec3  uAccA;     // warm accent panels, from A to B
+uniform vec3  uAccB;
+uniform float uHue;      // palette spin (catching lights)
+uniform int   uBlurN;    // motion-blur samples, 1 to 6 (picture quality)
+uniform int   uSkyN;     // sky samples, 1 to 4
+uniform int   uWA;       // world outside the slide, and the one it is fading into
+uniform int   uWB;
+uniform float uWMix;
+uniform vec3  uLight;    // light tint of the current world
+uniform vec4  uRing[3];  // lights to catch: distance ahead, centre x, centre y, strength
+uniform float uFlash;    // burst when a light is caught
 out vec4 outColor;
 
 const float PI = 3.14159265;
@@ -27,26 +39,11 @@ const float CH = 0.92;        // half-angle of the pearly chute at the bottom
 const float SC = 168.0 / 8192.0;
 const float SCI = 204.0 / 8192.0;
 
-// Weighted toward pink / fuchsia / violet / blue; cyan, mint, orange, yellow are accents.
-const vec3 PAL[12] = vec3[12](
-  vec3(1.00, 0.36, 0.72),  // pink
-  vec3(1.00, 0.10, 0.78),  // fuchsia
-  vec3(0.60, 0.26, 1.00),  // violet
-  vec3(0.22, 0.38, 1.00),  // blue
-  vec3(0.20, 0.85, 1.00),  // cyan accent
-  vec3(0.50, 0.30, 1.00),  // violet
-  vec3(1.00, 0.20, 0.85),  // fuchsia
-  vec3(1.00, 0.50, 0.75),  // pink
-  vec3(0.30, 0.45, 1.00),  // blue
-  vec3(0.35, 1.00, 0.70),  // mint accent
-  vec3(0.72, 0.30, 1.00),  // violet
-  vec3(1.00, 0.28, 0.62)); // hot pink
-
 vec3 pal(float x){
-  x = mod(x, 12.0);
+  x = mod(x + uHue, 12.0);
   float i = floor(x), f = x - i;
   f = f * f * (3.0 - 2.0 * f);
-  return mix(PAL[int(i)], PAL[int(mod(i + 1.0, 12.0))], f);
+  return mix(uPal[int(i)], uPal[int(mod(i + 1.0, 12.0))], f);
 }
 float h11(float p){ p = fract(p * 0.1031); p *= p + 33.33; p *= p + p; return fract(p); }
 float h21(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -141,7 +138,7 @@ vec4 surf(float a, float v, float z, float ndv){
     return vec4(0.0);
   }
   vec3 g = pal(h * 12.0 + (1.0 - ndv) * 2.5 + uTime * 0.05 + 0.3 * sin(uTime * 0.2 + h * 40.0));
-  if (h2 > 0.80) g = mix(vec3(1.0, 0.50, 0.10), vec3(1.0, 0.86, 0.22), h3);   // orange / yellow accents
+  if (h2 > 0.80) g = mix(uAccA, uAccB, h3);   // accent panels
   float bright = h2 < 0.10 ? 0.10 : 0.35 + 0.65 * h3;
   vec3 col = (g * g * 0.80 + sc * 0.12) * bright * (0.55 + 0.45 * smoothstep(0.0, 0.3, d));
   col = mix(col, frameCol, frame);
@@ -162,12 +159,97 @@ float starLayer(vec2 sp, float seed){
   float tw = 0.6 + 0.4 * sin(uTime * (1.0 + b * 3.0) + b * 50.0);
   return (1.0 - smoothstep(0.0, 0.085, length(f - off))) * step(0.72, b) * (0.5 + 1.8 * b * b) * tw;
 }
-vec3 sky(vec3 d){
-  d = rotSky(d);
+// ---------- worlds: what is outside the slide ----------
+float vnoise(vec2 p){
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+float fbm(vec2 p){
+  float a = 0.5, s = 0.0;
+  for (int i = 0; i < 4; i++) { s += a * vnoise(p); p = p * 2.03 + vec2(17.0, 9.0); a *= 0.5; }
+  return s;
+}
+// 0: deep space (the original sky).
+vec3 skySpace(vec3 d){
   vec2 sp = vec2(atan(d.x, d.z), asin(clamp(d.y, -1.0, 1.0)));
   float st = starLayer(sp * 22.0, 0.0) + 0.6 * starLayer(sp * 41.0, 17.0);
   vec3 haze = pal(sp.x * 0.9 + uTime * 0.02) * (0.003 + 0.010 * (1.0 - smoothstep(-0.2, 0.7, d.y)));
   return vec3(0.002, 0.0015, 0.008) + haze + vec3(0.85, 0.88, 1.0) * st;
+}
+// 1: above the clouds at golden hour.
+vec3 skyClouds(vec3 d){
+  float h = d.y;
+  vec3 c = mix(vec3(1.0, 0.66, 0.48), vec3(0.08, 0.26, 0.78), smoothstep(-0.08, 0.65, h));
+  c = mix(c, vec3(0.03, 0.08, 0.38), smoothstep(0.55, 1.0, h));
+  vec3 sunD = normalize(vec3(0.45, 0.22, 0.86));
+  float s = max(dot(d, sunD), 0.0);
+  c += vec3(1.0, 0.82, 0.55) * (pow(s, 220.0) * 4.0 + pow(s, 10.0) * 0.45);
+  vec2 q = d.xz / (abs(h) + 0.18);
+  float n = fbm(q * 1.25 + vec2(uTime * 0.035, uTime * 0.012));
+  float below = 1.0 - smoothstep(-0.22, 0.20, h);
+  float deck = smoothstep(0.30, 0.72, n + below * 0.25) * below;
+  vec3 cl = mix(vec3(0.86, 0.60, 0.72), vec3(1.0, 0.97, 0.94), smoothstep(0.35, 0.85, n));
+  cl += vec3(1.0, 0.75, 0.5) * pow(s, 4.0) * 0.35;            // sunlit edges
+  c = mix(c, cl, deck);
+  float wisp = smoothstep(0.52, 0.86, fbm(q * 0.55 + vec2(3.0 - uTime * 0.01, 1.7))) * smoothstep(0.02, 0.45, h);
+  c = mix(c, vec3(1.0, 0.93, 0.96), wisp * 0.55);
+  return c * 0.85;
+}
+// 2: underwater, looking up at the light.
+vec3 skyOcean(vec3 d){
+  float h = d.y, ang = atan(d.x, d.z);
+  vec3 c = mix(vec3(0.0, 0.02, 0.09), vec3(0.0, 0.22, 0.40), smoothstep(-0.7, 0.25, h));
+  c = mix(c, vec3(0.20, 0.80, 0.86), smoothstep(0.30, 1.0, h) * 0.8);
+  float rays = pow(0.5 + 0.5 * sin(ang * 7.0 + sin(uTime * 0.3) * 1.5 + h * 2.0), 3.0) * (0.55 + 0.45 * sin(ang * 13.0 - uTime * 0.2));
+  c += vec3(0.25, 0.85, 0.78) * rays * smoothstep(-0.25, 0.8, h) * 0.30;
+  vec2 q = d.xz / (abs(h) + 0.2) * 3.0;
+  float ca = pow(abs(sin(q.x + uTime * 0.6 + sin(q.y * 1.3 + uTime * 0.4)) * sin(q.y * 1.1 - uTime * 0.5 + sin(q.x * 0.9))), 0.6);
+  c += vec3(0.5, 1.0, 0.95) * ca * smoothstep(0.35, 0.95, h) * 0.55;
+  // Bubbles drifting up. 56 cells around, so the pattern has no seam.
+  vec2 bp = vec2(ang * (56.0 / (2.0 * PI)), asin(clamp(h, -1.0, 1.0)) * 9.0 - uTime * 0.35);
+  vec2 cell = floor(bp), f = fract(bp) - 0.5;
+  cell.x = mod(cell.x, 56.0);
+  float b = h21(cell + 5.5);
+  vec2 off = (vec2(h21(cell + 1.3), h21(cell + 8.9)) - 0.5) * 0.5;
+  float rad = 0.04 + 0.09 * b, r = length(f - off);
+  float bub = (1.0 - smoothstep(0.0, 0.03, abs(r - rad))) * 0.6 + (1.0 - smoothstep(0.0, rad, r)) * 0.12;
+  c += vec3(0.7, 1.0, 1.0) * bub * step(0.70, b);
+  return c;
+}
+// 3: crystal cave, glowing facets in dark rock.
+vec3 skyCave(vec3 d){
+  vec2 p = vec2(atan(d.x, d.z) * (44.0 / (2.0 * PI)), asin(clamp(d.y, -1.0, 1.0)) * 8.0);
+  vec2 ip = floor(p), fp = fract(p), idc = vec2(0.0);
+  float d1 = 9.0, d2 = 9.0;
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+    vec2 g = vec2(float(i), float(j)), cid = ip + g;
+    cid.x = mod(cid.x, 44.0);
+    float dd = length(g + vec2(h21(cid), h21(cid + 7.7)) - fp);
+    if (dd < d1) { d2 = d1; d1 = dd; idc = cid; } else if (dd < d2) d2 = dd;
+  }
+  float edge = d2 - d1, hh = h21(idc + 3.1);
+  vec3 cr = pal(hh * 12.0 + uTime * 0.05);
+  float isCr = step(0.55, hh);
+  float facet = 0.55 + 0.45 * step(0.5, fract((fp.x * (hh - 0.3) + fp.y) * 2.5 + hh * 9.0));   // cut faces catch the light differently
+  float pulse = 0.6 + 0.4 * sin(uTime * (0.5 + hh * 2.0) + hh * 30.0);
+  vec3 c = vec3(0.012, 0.008, 0.03) + vec3(0.02, 0.015, 0.04) * smoothstep(0.0, 0.3, edge);
+  c += cr * cr * isCr * (0.10 + 0.90 * smoothstep(0.0, 0.45, edge)) * facet * pulse;
+  c += cr * exp(-edge * 18.0) * 0.22 * isCr;
+  c += vec3(1.0) * pow(max(0.0, 1.0 - d1 * 3.0), 8.0) * isCr * 0.7 * pulse;
+  return c;
+}
+vec3 skyW(int w, vec3 d){
+  if (w == 1) return skyClouds(d);
+  if (w == 2) return skyOcean(d);
+  if (w == 3) return skyCave(d);
+  return skySpace(d);
+}
+vec3 sky(vec3 d){
+  d = rotSky(d);
+  vec3 c = skyW(uWA, d);
+  if (uWMix > 0.001) c = mix(c, skyW(uWB, d), uWMix);
+  return c;
 }
 
 void main(){
@@ -183,10 +265,11 @@ void main(){
   vec3 skyCol = vec3(0.0);
   float sb = uSpeed * 0.0012;
   for (int j = 0; j < 4; j++) {
-    float t = (float(j) + dither) / 4.0;
+    if (j >= uSkyN) break;
+    float t = (float(j) + dither) / float(uSkyN);
     skyCol += sky(normalize(vec3(uv * (1.0 - sb * t) + uLook, F)));
   }
-  skyCol *= 0.25;
+  skyCol *= 1.0 / float(uSkyN);
 
   // Find where this ray meets the tube wall.
   float z0 = 0.0, z1 = -1.0;
@@ -197,6 +280,7 @@ void main(){
     z0 = z;
   }
   vec3 col;
+  float zHit = 1.0e9;
   if (z1 < 0.0) {
     col = sceneCol(mod(46.0 / L + uBase, PERIOD)) * 0.22;
   } else {
@@ -205,6 +289,7 @@ void main(){
       if (length(uCam + m * zm - uK * zm * zm) > 1.0) z1 = zm; else z0 = zm;
     }
     float z = 0.5 * (z0 + z1);
+    zHit = z;
     vec2 P = uCam + m * z - uK * z * z;
     float a = atan(P.x, -P.y);
     float ndv = clamp(abs(dot(normalize(vec3(m, 1.0)), vec3(normalize(P), 0.0))) * 2.5, 0.0, 1.0);
@@ -214,13 +299,29 @@ void main(){
     float blur = uSpeed * 0.017 / L;
     vec3 acc = vec3(0.0);
     for (int j = 0; j < 6; j++) {
-      vec4 s = surf(a, v + (float(j) + dither) / 6.0 * blur, z, ndv);
+      if (j >= uBlurN) break;
+      vec4 s = surf(a, v + (float(j) + dither) / float(uBlurN) * blur, z, ndv);
       acc += mix(skyCol, s.rgb, s.a);
     }
-    col = acc / 6.0;
+    col = acc / float(uBlurN);
     float fog = 1.0 - exp(-z * 0.05);
     col = mix(col, sceneCol(mod(v + uBase, PERIOD)) * 0.10 + skyCol * 0.5, fog * 0.85);
   }
+
+  col *= uLight;
+
+  // Lights to catch: glowing hoops hanging in the slide ahead.
+  for (int r = 0; r < 3; r++) {
+    vec4 R = uRing[r];
+    if (R.w <= 0.0 || R.x <= 0.05 || R.x > zHit) continue;
+    vec2 Pr = uCam + m * R.x - uK * R.x * R.x;
+    float rl = length(Pr - R.yz), dd = abs(rl - 0.28);
+    float w = 0.014 + R.x * 0.006;                        // thicker with distance, so it never thins to nothing
+    float g = exp(-dd * dd / (w * w)) * 1.7 + exp(-dd * 9.0) * 0.25 + exp(-rl * rl * 9.0) * 0.30;
+    float fade = R.w * (1.0 - smoothstep(34.0, 46.0, R.x));
+    col += (vec3(1.0, 0.84, 0.42) + 0.5 * pal(uTime * 0.4 + float(r) * 4.0)) * g * fade;
+  }
+  col += vec3(1.0, 0.9, 0.7) * uFlash * (0.2 + 0.6 * exp(-dot(uv, uv) * 2.5));
 
   float vig = 1.0 - 0.32 * dot(uv, uv);
   col *= vig;

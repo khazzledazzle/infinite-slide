@@ -40,8 +40,9 @@ const server = createServer(async (req, res) => {
     if (p.endsWith('/')) p += 'index.html';
     const file = resolve(join(root, p));
     if (!file.startsWith(root)) throw new Error('outside');
+    const body = await readFile(file);
     res.writeHead(200, { 'content-type': TYPES[extname(file)] || 'application/octet-stream' });
-    res.end(await readFile(file));
+    res.end(body);
   } catch (e) { res.writeHead(404); res.end('not found'); }
 });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
@@ -213,6 +214,117 @@ try {
     const back = await page.evaluate(() => window.SlideAudio.state);
     check('sound engine sleeps while muted and wakes after', playing === 'running' && mutedState === 'suspended' && back === 'running', playing + ' -> ' + mutedState + ' -> ' + back);
     await page.close();
+  }
+
+  // 2d. Settings: changed on the pause screen, applied at once, remembered after a reload.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2 });
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+    await page.addInitScript(probe);
+    await page.goto(url); await page.waitForTimeout(400);
+    const pick = (k, v) => page.click('#settings button[data-key="' + k + '"][data-val="' + v + '"]');
+    const pixel = async () => { await page.waitForTimeout(250); return (await page.screenshot({ clip: { x: 0, y: 300, width: 120, height: 80 } })).toString('base64').slice(-60); };   // a corner with no buttons
+    check('start screen offers six color themes', await page.locator('#themes button').count() === 6, '');
+    await page.click('#start'); await page.waitForTimeout(400);
+    const w0 = await page.evaluate(() => document.getElementById('c').width);
+    await page.click('#pause'); await page.waitForTimeout(300);
+    check('pause screen shows the settings and fits the screen', await page.evaluate(() => {
+      const r = document.getElementById('resume').getBoundingClientRect(), h = document.querySelector('#paused h1').getBoundingClientRect();
+      return document.querySelectorAll('#settings .cell').length === 9 && h.top >= 0 && r.bottom <= innerHeight; }), '');
+    await pick('theme', 'lava'); await pick('quality', 'saver'); await pick('fps', '1'); await pick('invx', '1'); await pick('feel', 'gentle'); await pick('world', '2'); await pick('rings', '1'); await pick('muted', '1');
+    await page.click('#resume'); await page.waitForTimeout(1500);
+    check('Keep riding resumes', await page.evaluate(() => window.__slide.running), '');
+    const w1 = await page.evaluate(() => document.getElementById('c').width);
+    check('battery saver lowers sharpness', w1 < w0, 'canvas width ' + w0 + ' -> ' + w1);
+    const saverRate = await drawsPerSecond(page, 2000);
+    check('battery saver draws about 30 a second', saverRate >= 24 && saverRate <= 34, saverRate + ' draws a second');
+    check('frame rate readout appears only when switched on', /fps/.test(await page.textContent('#fps')) && await page.isVisible('#fps'), await page.textContent('#fps'));
+    check('fixed world is applied', await page.evaluate(() => window.__slide.wa === 2 && window.__slide.wmix === 0), '');
+    check('sound setting mutes', await page.evaluate(() => window.SlideAudio.muted), '');
+    await page.reload(); await page.waitForTimeout(500);
+    const kept = await page.evaluate(() => ['theme', 'quality', 'fps', 'invx', 'feel', 'world', 'rings', 'muted'].map((k) => localStorage.getItem('slide.' + k)).join(' '));
+    check('settings are remembered after a reload', kept === 'lava saver 1 1 gentle 2 1 1' && await page.isChecked('#invx') && await page.isChecked('#ringsOpt')
+      && await page.evaluate(() => document.querySelector('#themes button.on').dataset.val === 'lava') && !(await page.isVisible('#fps')) === false, kept);
+    // Themes change the picture; the first theme puts the original back.
+    await page.evaluate(() => { ['quality', 'world', 'rings', 'fps', 'muted', 'invx', 'feel'].forEach((k) => localStorage.removeItem('slide.' + k)); });
+    await page.reload(); await page.waitForTimeout(500);
+    await page.click('#start'); await page.waitForTimeout(300); await page.click('#pause'); await page.waitForTimeout(300);
+    const lava = await pixel(); await pick('theme', 'bubblegum'); const gum = await pixel(); await pick('theme', 'lava'); const lava2 = await pixel();
+    check('color themes change the picture', lava !== gum && lava === lava2, lava === gum ? 'no change' : 'changed, and changed back');
+    check('no errors in the console with the new settings', errors.length === 0, errors.join(' | ') || 'none');
+    await ctx.close();
+  }
+
+  // 2e. Lights to catch, and the journey through worlds.
+  {
+    const { page, errors } = await open();
+    await page.click('#ringsOpt');
+    await page.click('#start'); await page.waitForTimeout(300);
+    check('light counter shows when lights are on', await page.isVisible('#lights'), '');
+    const put = (cx) => page.evaluate((cx) => { const S = window.__slide; S.rings.list = [{ d: S.dist + 8, cx, done: false }]; }, cx);
+    await put(0); await page.waitForTimeout(1200);
+    const mid = await page.evaluate(() => window.__slide.lights);
+    await put(0.36); await page.waitForTimeout(1200);
+    const missed = await page.evaluate(() => [window.__slide.lights, window.__slide.speed > 3]);
+    await page.keyboard.down('ArrowRight'); await page.waitForTimeout(700);
+    await put(0.36); await page.waitForTimeout(1200);
+    await page.keyboard.up('ArrowRight');
+    const right = await page.evaluate(() => window.__slide.lights);
+    check('riding straight catches a middle light', mid === 1, mid + ' caught');
+    check('missing a light costs nothing', missed[0] === 1 && missed[1], 'still ' + missed[0] + ' caught, ride carries on');
+    check('steering right catches a light on the right', right === 2 && /2/.test(await page.textContent('#lights')), right + ' caught');
+    await page.evaluate(() => { window.__slide.worldT = 76; });
+    await page.waitForTimeout(700);
+    const fading = await page.evaluate(() => [window.__slide.wa, window.__slide.wb, window.__slide.wmix]);
+    await page.evaluate(() => { window.__slide.worldT = 81; });
+    await page.waitForTimeout(500);
+    const arrived = await page.evaluate(() => [window.__slide.wa, document.getElementById('toast').textContent]);
+    check('the journey fades from one world into the next', fading[0] === 0 && fading[1] === 1 && fading[2] > 0.2 && fading[2] < 1, 'mix ' + fading[2].toFixed(2));
+    check('arriving in a new world names it', arrived[0] === 1 && arrived[1] === 'Above the clouds', arrived[1]);
+    for (const w of [2, 3]) { await page.evaluate((w) => { window.__slide.worldT = 80 * w + 5; }, w); await page.waitForTimeout(400); }
+    check('every world draws without errors', errors.length === 0 && await page.evaluate(() => document.getElementById('c').getContext('webgl2').getError()) === 0, errors.join(' | ') || 'none');
+    await page.close();
+  }
+
+  // 2f. Ready, Set, Slide on a touch device with a tilt sensor.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+    const page = await ctx.newPage();
+    await page.goto(url); await page.waitForTimeout(300);
+    await page.evaluate(() => { window.__g = [2.5, -7, -7]; window.__wobble = 2; setInterval(() => { const e = new Event('devicemotion');
+      e.accelerationIncludingGravity = { x: window.__g[0] + window.__wobble * Math.sin(performance.now() / 130), y: window.__g[1], z: window.__g[2] }; window.dispatchEvent(e); }, 16); });
+    await page.tap('#start'); await page.waitForTimeout(1500);
+    const waiting = await page.evaluate(() => [!document.getElementById('ready').hidden, window.__slide.running]);
+    check('ready screen waits while the device is moving', waiting[0] && !waiting[1], 'ready shown ' + waiting[0] + ', riding ' + waiting[1]);
+    await page.evaluate(() => { window.__wobble = 0; });
+    await page.waitForTimeout(2600);
+    const go = await page.evaluate(() => [document.getElementById('ready').hidden, window.__slide.running, Math.abs(window.__slide.steer)]);
+    check('held steady, the ride begins with that grip as neutral', go[0] && go[1] && go[2] < 0.05, 'riding ' + go[1] + ', steer ' + go[2].toFixed(2));
+    await page.close();
+    const p2 = await ctx.newPage();
+    await p2.goto(url); await p2.waitForTimeout(300);
+    await p2.tap('#start'); await p2.waitForTimeout(2000);
+    check('no tilt sensor: the ready screen steps aside by itself', await p2.evaluate(() => document.getElementById('ready').hidden && window.__slide.running), '');
+    await ctx.close();
+  }
+
+  // 2g. Works with no signal after one visit. (The single-file copy has no sw.js and is skipped.)
+  if (existsSync(join(root, 'sw.js'))) {
+    const ctx = await browser.newContext({ viewport: { width: 844, height: 390 } });
+    const page = await ctx.newPage();
+    await page.goto(url);
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await page.waitForTimeout(800);
+    const told = await page.isVisible('#offline');
+    await ctx.setOffline(true);
+    let ok = false;
+    try { await page.reload(); await page.waitForTimeout(500); await page.click('#start'); await page.waitForTimeout(500);
+      ok = await page.evaluate(() => window.__slide.running && !document.getElementById('c').getContext('webgl2').isContextLost()); } catch (e) { ok = false; }
+    check('the ride starts with no signal after one visit', ok && told, ok ? 'reloaded and started offline' : 'failed offline');
+    await ctx.close();
   }
 
   // 3. A steady 30 frames a second (Low Power Mode) is not "slow": sharpness must stay.
