@@ -225,7 +225,11 @@ try {
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
     await page.addInitScript(probe);
     await page.goto(url); await page.waitForTimeout(400);
-    const pick = (k, v) => page.click('#settings button[data-key="' + k + '"][data-val="' + v + '"]');
+    const pick = async (k, v) => {
+      const sw = page.locator('#settings [data-sw="' + k + '"]');
+      if (!(await sw.count())) return page.click('#settings button[data-key="' + k + '"][data-val="' + v + '"]');
+      if ((await sw.getAttribute('aria-checked') === 'true') !== (v === await sw.getAttribute('data-on'))) await sw.click();
+    };
     const pixel = async () => { await page.waitForTimeout(250); return (await page.screenshot({ clip: { x: 0, y: 300, width: 120, height: 80 } })).toString('base64').slice(-60); };   // a corner with no buttons
     check('start screen offers six color themes', await page.locator('#themes button').count() === 6, '');
     await page.click('#start'); await page.waitForTimeout(400);
@@ -234,7 +238,7 @@ try {
     check('pause screen shows the settings and fits the screen', await page.evaluate(() => {
       const r = document.getElementById('resume').getBoundingClientRect(), h = document.querySelector('#paused h1').getBoundingClientRect();
       return document.querySelectorAll('#settings .cell').length === 9 && h.top >= 0 && r.bottom <= innerHeight; }), '');
-    await pick('theme', 'lava'); await pick('quality', 'saver'); await pick('fps', '1'); await pick('invx', '1'); await pick('feel', 'gentle'); await pick('world', '2'); await pick('rings', '1'); await pick('muted', '1');
+    await pick('theme', 'lava'); await pick('quality', 'saver'); await pick('fps', '1'); await pick('invx', '1'); await pick('feel', 'gentle'); await pick('world', '2'); await pick('rings', '0'); await pick('muted', '1');
     await page.click('#resume'); await page.waitForTimeout(1500);
     check('Keep riding resumes', await page.evaluate(() => window.__slide.running), '');
     const w1 = await page.evaluate(() => document.getElementById('c').width);
@@ -246,7 +250,7 @@ try {
     check('sound setting mutes', await page.evaluate(() => window.SlideAudio.muted), '');
     await page.reload(); await page.waitForTimeout(500);
     const kept = await page.evaluate(() => ['theme', 'quality', 'fps', 'invx', 'feel', 'world', 'rings', 'muted'].map((k) => localStorage.getItem('slide.' + k)).join(' '));
-    check('settings are remembered after a reload', kept === 'lava saver 1 1 gentle 2 1 1' && await page.isChecked('#invx') && await page.isChecked('#ringsOpt')
+    check('settings are remembered after a reload', kept === 'lava saver 1 1 gentle 2 0 1' && await page.isChecked('#invx') && !(await page.isChecked('#ringsOpt'))
       && await page.evaluate(() => document.querySelector('#themes button.on').dataset.val === 'lava') && !(await page.isVisible('#fps')) === false, kept);
     // Themes change the picture; the first theme puts the original back.
     await page.evaluate(() => { ['quality', 'world', 'rings', 'fps', 'muted', 'invx', 'feel'].forEach((k) => localStorage.removeItem('slide.' + k)); });
@@ -258,14 +262,36 @@ try {
     await ctx.close();
   }
 
+  // 2d2. The settings page fits every screen, turned sideways or not, with nothing cut off or overlapping.
+  for (const [w, h, touch] of [[844, 390, 0], [667, 375, 0], [568, 320, 0], [1180, 820, 0], [1440, 900, 0], [390, 844, 1], [820, 1180, 1]]) {
+    const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: !!touch, isMobile: !!touch });
+    const page = await ctx.newPage();
+    await page.goto(url); await page.waitForTimeout(200);
+    await page.evaluate(() => { document.getElementById('paused').hidden = false; document.getElementById('intro').hidden = true; });
+    const bad = await page.evaluate(() => {
+      const box = (e) => e.getBoundingClientRect(), out = [];
+      const all = [...document.querySelectorAll('#paused h1, #settings button, #settings span, #resume')];
+      all.forEach((e) => { const r = box(e); if (r.left < 0 || r.top < 0 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5) out.push('off screen: ' + (e.textContent || e.title)); });
+      const hit = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+      const btn = [...document.querySelectorAll('#settings button, #resume, #hud button')].filter((e) => box(e).width);
+      btn.forEach((a, i) => btn.slice(i + 1).forEach((b) => { if (hit(box(a), box(b))) out.push('overlap: ' + (a.textContent || a.title) + ' / ' + (b.textContent || b.title)); }));
+      return out;
+    });
+    check('settings fit ' + w + 'x' + h, bad.length === 0, bad.slice(0, 3).join('; ') || 'all inside');
+    await ctx.close();
+  }
+
   // 2e. Lights to catch, and the journey through worlds.
   {
     const { page, errors } = await open();
-    await page.click('#ringsOpt');
+    check('lights to catch are on by default', await page.isChecked('#ringsOpt'), '');
     await page.click('#start'); await page.waitForTimeout(300);
     check('light counter shows when lights are on', await page.isVisible('#lights'), '');
     const put = (cx) => page.evaluate((cx) => { const S = window.__slide; S.rings.list = [{ d: S.dist + 8, cx, done: false }]; }, cx);
-    await put(0); await page.waitForTimeout(1200);
+    await put(0);
+    const burst = await page.evaluate(() => new Promise((done) => { let top = 0; const t0 = performance.now(), id = setInterval(() => {
+      top = Math.max(top, window.__slide.rings.burst); if (performance.now() - t0 > 2200) { clearInterval(id); done([top, window.__slide.rings.burst]); } }, 10); }));
+    check('a caught light bursts, then the picture clears', burst[0] > 0.8 && burst[1] === 0, 'reached ' + burst[0].toFixed(2));
     const mid = await page.evaluate(() => window.__slide.lights);
     await put(0.36); await page.waitForTimeout(1200);
     const missed = await page.evaluate(() => [window.__slide.lights, window.__slide.speed > 3]);

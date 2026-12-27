@@ -1,7 +1,7 @@
 // All sound is generated in the browser: a wind whoosh that follows speed,
 // plus slow evolving pad chords and sparse bell notes.
 window.SlideAudio = (function () {
-  let ctx = null, master, musicBus, whooshGain, whooshFilter, hissGain, padFilter, delay, wetGain, fbGain, tone;
+  let ctx = null, master, musicBus, whooshGain, whooshFilter, hissGain, padFilter, delay, wetGain, fbGain, tone, fx;
   // The world the ride is in colours the sound: key (tr, semitones), brightness, echo, and an overall tone filter.
   let world = { tr: 0, bright: 1, wet: 0.35, fb: 0.42, tone: 18000 };
   let muted = false, paused = false, timer = null, sleepTimer = 0;
@@ -31,6 +31,9 @@ window.SlideAudio = (function () {
     master.gain.value = muted ? 0 : 0.9;
     tone = ctx.createBiquadFilter(); tone.type = 'lowpass'; tone.frequency.value = world.tone; tone.Q.value = 0.3;
     master.connect(tone).connect(comp).connect(ctx.destination);
+
+    // Catch sounds skip the world's tone filter, so they stay bright underwater.
+    fx = ctx.createGain(); fx.gain.value = 0.9; fx.connect(comp);
 
     // Whoosh: looped noise through a band-pass that opens with speed.
     const len = ctx.sampleRate * 2, buf = ctx.createBuffer(1, len, ctx.sampleRate), data = buf.getChannelData(0);
@@ -124,7 +127,7 @@ window.SlideAudio = (function () {
   }
   function setMuted(m) {
     muted = m;
-    if (ctx) master.gain.setTargetAtTime(m ? 0 : 0.9, ctx.currentTime, 0.05);
+    if (ctx) [master, fx].forEach((n) => n.gain.setTargetAtTime(m ? 0 : 0.9, ctx.currentTime, 0.05));
     apply();
   }
   function pause(p) { paused = !!p; apply(); }
@@ -139,14 +142,20 @@ window.SlideAudio = (function () {
   // A short rising bell figure, for catching a light. k: how many in a row, big: the fifth-in-a-row flourish.
   function chime(k, big) {
     if (!ctx || muted || paused || ctx.state !== 'running') return;
-    const t = ctx.currentTime + 0.01, start = 2 + (k % 5), count = big ? 6 : 3;
+    const t = ctx.currentTime + 0.01, start = 3 + ((k - 1) % 5), count = big ? 7 : 4;
+    // A soft thump, a quick run of bells that climbs with each light in a row, and glass sparkle on top.
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.setValueAtTime(190, t); o.frequency.exponentialRampToValueAtTime(62, t + 0.22);
+    g.gain.setValueAtTime(0.3, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.32);
+    o.connect(g).connect(fx); o.start(t); o.stop(t + 0.35);
     for (let i = 0; i < count; i++) {
-      const f = midi(SCALE[Math.min(SCALE.length - 1, start + i)] + world.tr);
-      [musicBus, delay].forEach((dst) => {
-        voice(dst, 'sine', f, t + i * 0.075, 0.01, 0.04, 1.4, 0.09, 0);
-        voice(dst, 'triangle', f * 2, t + i * 0.075, 0.01, 0.02, 0.6, 0.03, 4);
-      });
+      const f = midi(SCALE[Math.min(SCALE.length - 1, start + i)] + 12 + world.tr), at = t + i * 0.065;
+      voice(fx, 'sine', f, at, 0.004, 0.03, 0.9, 0.2, 0);
+      voice(fx, 'triangle', f * 2.76, at, 0.002, 0.01, 0.25, 0.05, 0);   // the off-key overtone that makes it glassy
+      voice(delay, 'sine', f, at, 0.01, 0.03, 1.2, 0.12, 0);
     }
+    for (let i = 0; i < (big ? 14 : 7); i++)
+      voice(fx, 'sine', 2600 + Math.random() * 3800, t + 0.08 + Math.random() * 0.45, 0.002, 0.01, 0.14, 0.022, 0);
   }
   return { init, setSpeed, setMuted, pause, setWorld, chime, get muted() { return muted; }, get state() { return ctx ? ctx.state : 'none'; } };
 })();

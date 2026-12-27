@@ -908,21 +908,48 @@
   #hud svg { width: 22px; height: 22px; display: block; fill: none; stroke: #fff; stroke-width: 2;
     stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
   #hud svg .solid { fill: #fff; stroke: none; }
-  #paused { background: rgba(7,3,15,.55); z-index: 9; }
-  #paused h1 { font-size: clamp(20px, 5vh, 34px); }
-  #paused { gap: 10px; }
+  /* Settings (pause screen). The panel sits on the left and the ride stays in view on the right,
+     so colours and worlds show there as they are picked. Sized in em from one font-size that
+     follows the stage, not the window, because the stage may be turned sideways. */
+  #paused { z-index: 9; flex-direction: row; align-items: stretch; justify-content: space-between; text-align: left;
+    font-family: ui-rounded, -apple-system, system-ui, sans-serif;
+    font-size: clamp(9px, min(3.9cqh, 1.9cqw), 20px); gap: 0;
+    padding: max(.9em, env(safe-area-inset-top)) max(1.2em, env(safe-area-inset-right))
+             max(.9em, env(safe-area-inset-bottom)) max(1.2em, env(safe-area-inset-left));
+    background: linear-gradient(90deg, rgba(14,5,34,.95), rgba(14,5,34,.88) 54%, rgba(14,5,34,0) 74%); }
+  #panel { width: 27em; display: flex; flex-direction: column; justify-content: center; gap: .7em; }
+  #paused h1 { font-size: 1.7em; line-height: 1.1; letter-spacing: 0; align-self: flex-start; }
+  #settings { display: grid; grid-template-columns: 1fr 1fr; gap: .75em 1.6em; }
+  .cell { display: flex; flex-direction: column; gap: .35em; min-width: 0; color: #d9cdf5; }
+  .cell > span { font-size: .84em; line-height: 1.2; }
+  .cell b { color: #fff; font-weight: 700; margin-left: .6em; }
+  .cell.tiles { grid-column: 1 / -1; }
+  .box { display: flex; }
+  .tiles .box { gap: .5em; }
+  .tiles .box button { flex: 1; height: 2.9em; padding: 0; border-radius: .55em; overflow: hidden; background: #150a2c;
+    box-shadow: 0 0 0 1px rgba(255,255,255,.2); transition: transform .18s, box-shadow .18s; }
+  .tiles svg { width: 100%; height: 100%; display: block; }
+  .tiles .box button.on { transform: translateY(-.12em); box-shadow: 0 0 0 .16em #fff, 0 0 1.1em .1em rgba(255,140,220,.75); }
+  .seg .box { background: rgba(255,255,255,.1); border-radius: 99em; padding: .16em; }
+  .seg .box button { flex: 1; background: none; border-radius: 99em; padding: .45em .2em; font-size: .8em; line-height: 1.2; color: #e6dcff; }
+  .seg .box button.on { background: #fff; color: #14082a; font-weight: 700; }
+  /* On and off: the bubble from the Ready screen, sliding in a chute lit in the ride's colours. */
+  .cell.switch { flex-direction: row; align-items: center; justify-content: space-between; gap: .6em; background: none; padding: .1em 0; text-align: left; }
+  .switch i { flex: none; width: 2.7em; height: 1.55em; border-radius: 99em; background: rgba(255,255,255,.14); position: relative; box-shadow: inset 0 0 0 1px rgba(255,255,255,.22); }
+  .switch i::after { content: ""; position: absolute; left: .17em; top: .17em; width: 1.21em; height: 1.21em; border-radius: 50%; background: #a99bcb; transition: transform .18s, background .18s; }
+  .switch[aria-checked="true"] i { background: linear-gradient(90deg, var(--sw, #ff5fb7,#9a4bff)); box-shadow: 0 0 .8em rgba(255,140,220,.45); }
+  .switch[aria-checked="true"] i::after { transform: translateX(1.15em); background: radial-gradient(circle at 35% 35%, #fff, #ffe3f6 60%, #e2c4ff); }
+  #paused #resume { align-self: flex-end; font-size: 1.15em; margin-bottom: .3em; }
+  #paused button:focus-visible { outline: .16em solid #fff; outline-offset: .16em; }
+  .rot #paused { padding: 14px 58px; }
   .pill { font-size: clamp(15px, 3.4vh, 20px); font-weight: 700; padding: .5em 1.8em; border-radius: 999px;
     background: linear-gradient(90deg, #ff3fa4, #9a4bff); box-shadow: 0 0 22px rgba(255,63,190,.45); }
-  /* Choices: small pill buttons, the chosen one filled. Used on the start screen and in the pause settings. */
+  /* Choices on the start screen: small pill buttons, the chosen one filled. */
   .chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; line-height: 1; padding: 6px 10px; border-radius: 999px;
     background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.28); color: #e6dcff; white-space: nowrap; }
   .chip.on { background: #fff; color: #14082a; border-color: #fff; font-weight: 700; }
   .chip i { width: 12px; height: 12px; border-radius: 50%; display: block; border: 1px solid rgba(255,255,255,.5); }
-  .seg, #themes { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; }
-  #settings { display: grid; grid-template-columns: 1fr 1fr; gap: 7px 22px; max-width: 680px; }
-  #settings .cell { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; color: #b9a9e0; }
-  #settings .cell.wide { grid-column: 1 / -1; }
-  #settings .cell:last-child:nth-child(even) { grid-column: 1 / -1; }
+  #themes { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; }
   /* Ready, Set, Slide */
   #ready { background: rgba(7,3,15,.62); z-index: 12; }
   #ready h1 { font-size: clamp(22px, 6vh, 40px); }
@@ -935,6 +962,9 @@
     background: rgba(20,8,40,.55); color: #fff; pointer-events: none; }
   #lights { bottom: max(12px, env(safe-area-inset-bottom)); font-size: 16px; font-weight: 700; }
   #fps { top: max(10px, env(safe-area-inset-top)); font: 12px ui-monospace, Menlo, monospace; }
+  #lights.pop { animation: pop .5s cubic-bezier(.2,1.6,.4,1); }
+  @keyframes pop { 30% { transform: scale(1.45); background: #fff; color: #14082a; } }
+  @media (prefers-reduced-motion: reduce) { #lights.pop { animation: none; } #paused * { transition: none !important; } }
   #lights[hidden], #fps[hidden] { display: none; }
   /* Home-screen guide (a2hs/), restyled to match the start screen. */
   .adhs-container, .adhs-container * { font-family: -apple-system, system-ui, "Helvetica Neue", sans-serif !important; }
@@ -956,7 +986,7 @@
     background: rgba(20,8,40,.7); font-size: 14px; color: #eadfff; text-align: center;
     opacity: 0; transition: opacity .5s; pointer-events: none; }
   #toast.show { opacity: 1; }
-  #stage { position: fixed; left: 0; top: 0; width: 100%; height: 100%; transform-origin: top left; overflow: hidden; }
+  #stage { position: fixed; left: 0; top: 0; width: 100%; height: 100%; transform-origin: top left; overflow: hidden; container-type: size; }
   /* Sideways mode: the phone is locked to portrait, so the whole ride is drawn turned 90 degrees. */
   .rot .overlay { padding: 16px 58px; }
   .rot #hud { top: 14px; right: 58px; }
@@ -981,8 +1011,10 @@
 <div id="fps" hidden></div>
 
 <div id="paused" class="overlay" hidden>
-  <h1>PAUSED</h1>
-  <div id="settings"></div>
+  <div id="panel">
+    <h1>Paused</h1>
+    <div id="settings"></div>
+  </div>
   <button id="resume" class="pill">Keep riding</button>
 </div>
 
@@ -1041,7 +1073,8 @@ uniform int   uWB;
 uniform float uWMix;
 uniform vec3  uLight;    // light tint of the current world
 uniform vec4  uRing[3];  // lights to catch: distance ahead, centre x, centre y, strength
-uniform float uFlash;    // burst when a light is caught
+uniform float uFlash;    // glow over the picture when a light is caught
+uniform vec3  uBurst;    // caught light bursting: progress 0 to 1 (0 = none), seed, 1 = fifth in a row
 out vec4 outColor;
 
 const float PI = 3.14159265;
@@ -1336,6 +1369,31 @@ void main(){
   }
   col += vec3(1.0, 0.9, 0.7) * uFlash * (0.2 + 0.6 * exp(-dot(uv, uv) * 2.5));
 
+  // A caught light bursts: its hoop opens past the rider and throws out shards of the slide's glass.
+  if (uBurst.x > 0.0) {
+    float t = uBurst.x, o = 1.0 - pow(1.0 - t, 3.0), left = 1.0 - t;
+    vec2 q = uv - (1.6 * uK - uLook);
+    float r = length(q), an = atan(q.y, q.x) / (2.0 * PI) + 0.5;
+    float rw = 0.012 + 0.05 * o, rd = r - (0.14 + 1.05 * o);
+    col += (vec3(1.0, 0.9, 0.6) + pal(an * 12.0 + uBurst.y)) * exp(-rd * rd / (rw * rw)) * left * 1.5;
+    for (int k = 0; k < 3; k++) {
+      float N = 11.0 + float(k) * 4.0 + uBurst.z * 4.0, s = uBurst.y + float(k) * 19.7;
+      float sec = an * N + h11(s) * N, id = mod(floor(sec), N);
+      float h = h21(vec2(id, s)), h2 = h21(vec2(id + 31.0, s));
+      float dist = 0.12 + o * (0.35 + 0.95 * h);
+      float th = (fract(sec) - 0.5) / N * 2.0 * PI + (h2 - 0.5) * 0.12;
+      vec2 e = vec2(r * cos(th) - dist, r * sin(th));      // shard's own space, pointing outward
+      float ro = (h - 0.5) * 9.0 * t + h2 * 6.0;
+      e = vec2(e.x * cos(ro) - e.y * sin(ro), e.x * sin(ro) + e.y * cos(ro));
+      float size = (0.030 + 0.042 * h2) * (0.5 + o) * smoothstep(0.0, 0.35, left);
+      float tri = max(abs(e.x) * 0.866 + e.y * 0.5, -e.y) - size * 0.5;
+      vec3 g = pal(h * 12.0 + uBurst.y); g = g * g * 0.95 + 0.05;
+      float glint = 0.75 + 0.6 * sin(ro * 3.0);
+      col = mix(col, g * glint, (1.0 - smoothstep(-0.002, 0.003, tri)) * 0.95);
+      col += g * exp(-max(tri, 0.0) * 60.0) * 0.35 * left;
+    }
+  }
+
   float vig = 1.0 - 0.32 * dot(uv, uv);
   col *= vig;
   col = 1.0 - exp(-col * 1.35);
@@ -1349,7 +1407,7 @@ void main(){
 // All sound is generated in the browser: a wind whoosh that follows speed,
 // plus slow evolving pad chords and sparse bell notes.
 window.SlideAudio = (function () {
-  let ctx = null, master, musicBus, whooshGain, whooshFilter, hissGain, padFilter, delay, wetGain, fbGain, tone;
+  let ctx = null, master, musicBus, whooshGain, whooshFilter, hissGain, padFilter, delay, wetGain, fbGain, tone, fx;
   // The world the ride is in colours the sound: key (tr, semitones), brightness, echo, and an overall tone filter.
   let world = { tr: 0, bright: 1, wet: 0.35, fb: 0.42, tone: 18000 };
   let muted = false, paused = false, timer = null, sleepTimer = 0;
@@ -1379,6 +1437,9 @@ window.SlideAudio = (function () {
     master.gain.value = muted ? 0 : 0.9;
     tone = ctx.createBiquadFilter(); tone.type = 'lowpass'; tone.frequency.value = world.tone; tone.Q.value = 0.3;
     master.connect(tone).connect(comp).connect(ctx.destination);
+
+    // Catch sounds skip the world's tone filter, so they stay bright underwater.
+    fx = ctx.createGain(); fx.gain.value = 0.9; fx.connect(comp);
 
     // Whoosh: looped noise through a band-pass that opens with speed.
     const len = ctx.sampleRate * 2, buf = ctx.createBuffer(1, len, ctx.sampleRate), data = buf.getChannelData(0);
@@ -1472,7 +1533,7 @@ window.SlideAudio = (function () {
   }
   function setMuted(m) {
     muted = m;
-    if (ctx) master.gain.setTargetAtTime(m ? 0 : 0.9, ctx.currentTime, 0.05);
+    if (ctx) [master, fx].forEach((n) => n.gain.setTargetAtTime(m ? 0 : 0.9, ctx.currentTime, 0.05));
     apply();
   }
   function pause(p) { paused = !!p; apply(); }
@@ -1487,14 +1548,20 @@ window.SlideAudio = (function () {
   // A short rising bell figure, for catching a light. k: how many in a row, big: the fifth-in-a-row flourish.
   function chime(k, big) {
     if (!ctx || muted || paused || ctx.state !== 'running') return;
-    const t = ctx.currentTime + 0.01, start = 2 + (k % 5), count = big ? 6 : 3;
+    const t = ctx.currentTime + 0.01, start = 3 + ((k - 1) % 5), count = big ? 7 : 4;
+    // A soft thump, a quick run of bells that climbs with each light in a row, and glass sparkle on top.
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.setValueAtTime(190, t); o.frequency.exponentialRampToValueAtTime(62, t + 0.22);
+    g.gain.setValueAtTime(0.3, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.32);
+    o.connect(g).connect(fx); o.start(t); o.stop(t + 0.35);
     for (let i = 0; i < count; i++) {
-      const f = midi(SCALE[Math.min(SCALE.length - 1, start + i)] + world.tr);
-      [musicBus, delay].forEach((dst) => {
-        voice(dst, 'sine', f, t + i * 0.075, 0.01, 0.04, 1.4, 0.09, 0);
-        voice(dst, 'triangle', f * 2, t + i * 0.075, 0.01, 0.02, 0.6, 0.03, 4);
-      });
+      const f = midi(SCALE[Math.min(SCALE.length - 1, start + i)] + 12 + world.tr), at = t + i * 0.065;
+      voice(fx, 'sine', f, at, 0.004, 0.03, 0.9, 0.2, 0);
+      voice(fx, 'triangle', f * 2.76, at, 0.002, 0.01, 0.25, 0.05, 0);   // the off-key overtone that makes it glassy
+      voice(delay, 'sine', f, at, 0.01, 0.03, 1.2, 0.12, 0);
     }
+    for (let i = 0; i < (big ? 14 : 7); i++)
+      voice(fx, 'sine', 2600 + Math.random() * 3800, t + 0.08 + Math.random() * 0.45, 0.002, 0.01, 0.14, 0.022, 0);
   }
   return { init, setSpeed, setMuted, pause, setWorld, chime, get muted() { return muted; }, get state() { return ctx ? ctx.state : 'none'; } };
 })();
@@ -1549,7 +1616,7 @@ window.SlideAudio = (function () {
   const WORLD_SECS = 80, WORLD_FADE = 10;    // a journey spends this long in each world, fading into the next at the end
   const cfg = {
     invx: load('invx', '0'), invy: load('invy', '0'), muted: load('muted', '0'), feel: load('feel', 'normal'),
-    theme: load('theme', 'bubblegum'), world: load('world', 'journey'), rings: load('rings', '0'),
+    theme: load('theme', 'bubblegum'), world: load('world', 'journey'), rings: load('rings', '1'),
     quality: load('quality', 'beautiful'), fps: load('fps', '0'),
   };
   if (!FEEL[cfg.feel]) cfg.feel = 'normal';
@@ -1582,7 +1649,7 @@ window.SlideAudio = (function () {
     const loc = gl.getAttribLocation(prog, 'p');
     gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
     ['uRes', 'uTime', 'uBase', 'uFrac', 'uSpeed', 'uRoll', 'uYaw', 'uSkyPitch', 'uK', 'uCam', 'uLook',
-     'uPal', 'uAccA', 'uAccB', 'uHue', 'uBlurN', 'uSkyN', 'uWA', 'uWB', 'uWMix', 'uLight', 'uRing', 'uFlash']
+     'uPal', 'uAccA', 'uAccB', 'uHue', 'uBlurN', 'uSkyN', 'uWA', 'uWB', 'uWMix', 'uLight', 'uRing', 'uFlash', 'uBurst']
       .forEach((n) => { U[n] = gl.getUniformLocation(prog, n); });
     gl.viewport(0, 0, canvas.width, canvas.height);
     glReady = true; dirty = true;
@@ -1745,17 +1812,39 @@ window.SlideAudio = (function () {
   $('mute').onclick = toggleMute;
 
   // ---------- settings: one place that applies, remembers and shows every choice ----------
-  const ONOFF = [['0', 'Off'], ['1', 'On']];
+  // The pictures on the settings page are little pieces of the ride: glass panels in each theme's
+  // own colours, and the view outside in each world.
+  function glass(pal) {
+    let t = '', n = 0;
+    for (let y = 0; y < 2; y++) for (let x = -1; x < 6; x++) {
+      const c = 'rgb(' + pal.slice((n * 5 % 12) * 3, (n * 5 % 12) * 3 + 3).map((v) => Math.round(v * 235)) + ')', X = x * 10, Y = y * 20, up = (x + y) & 1;
+      t += '<path fill="' + c + '" d="M' + (up ? [X, Y + 20, X + 10, Y, X + 20, Y + 20] : [X, Y, X + 20, Y, X + 10, Y + 20]).join(' ') + 'z"/>'; n++;
+    }
+    return '<g stroke="#150a2c" stroke-width="1.8" stroke-linejoin="round">' + t + '</g>';
+  }
+  const VIEWS = [
+    // Deep space, Above the clouds, Underwater, Crystal cave
+    '<path fill="#0a0620" d="M0 0h60v40H0z"/><path fill="#3b1a6e" opacity=".6" d="M0 30Q25 12 60 22V40H0z"/><g fill="#fff"><circle cx="9" cy="9" r="1"/><circle cx="20" cy="20" r=".7"/><circle cx="28" cy="7" r="1.4"/><circle cx="40" cy="15" r=".8"/><circle cx="51" cy="8" r="1.1"/><circle cx="47" cy="28" r=".9"/><circle cx="13" cy="31" r=".9"/><circle cx="32" cy="27" r=".6"/></g>',
+    '<path fill="#3f74d8" d="M0 0h60v14H0z"/><path fill="#c98fb8" d="M0 12h60v9H0z"/><path fill="#ffb184" d="M0 19h60v21H0z"/><circle cx="43" cy="18" r="6" fill="#fff2cf"/><path fill="#fff" opacity=".95" d="M0 31q5-8 13-4 6-8 14-1 7-5 12 2 8-6 21 1V40H0z"/>',
+    '<path fill="#023a66" d="M0 0h60v40H0z"/><path fill="#17b6c4" opacity=".55" d="M18 0h10L14 40H-2zM36 0h13l5 40H38z"/><g fill="none" stroke="#d6ffff" stroke-width="1.2"><circle cx="15" cy="25" r="3"/><circle cx="33" cy="13" r="2.2"/><circle cx="46" cy="29" r="4"/><circle cx="26" cy="33" r="1.6"/></g>',
+    '<path fill="#120a26" d="M0 0h60v40H0z"/><path fill="#ff5fb7" d="M8 40l3-20 6-5 5 25z"/><path fill="#9a4bff" d="M24 40l5-29 6-4 4 33z"/><path fill="#36c8f4" d="M42 40l2-17 6-5 5 22z"/><path fill="#fff" opacity=".35" d="M17 15l5 25h-6zM35 7l4 33h-6zM50 18l5 22h-6z"/><path fill="#7a4dff" d="M14 0l4 10 5-10zM44 0l3 13 5-13z"/>',
+  ];
+  const slice = (i) => '<svg x="' + i * 15 + '" width="15" height="40" viewBox="' + [22, 34, 30, 24][i] + ' 0 15 40">' + VIEWS[i] + '</svg>';
+  const picture = (key, v) => '<svg viewBox="0 0 60 40" preserveAspectRatio="xMidYMid slice" aria-hidden="true">'
+    + (key === 'theme' ? glass(THEMES[v].pal) : v === 'journey' ? [0, 1, 2, 3].map(slice).join('') : VIEWS[+v]) + '</svg>';
+  const nameOf = (key, v) => (key === 'theme' ? THEMES[v].name : v === 'journey' ? 'Journey through all four' : WORLDS[+v].name);
+
+  // kind: tiles (pictures), seg (pick one of a few words), switch (on or off; the value that means on)
   const ROWS = [
-    ['Colors', 'theme', Object.keys(THEMES).map((k) => [k, THEMES[k].name]), true],
-    ['World outside', 'world', [['journey', 'Journey']].concat(WORLDS.map((w, i) => [String(i), w.short]))],
-    ['Picture', 'quality', [['beautiful', 'Beautiful'], ['balanced', 'Balanced'], ['saver', 'Battery saver']]],
-    ['Tilt feel', 'feel', [['gentle', 'Gentle'], ['normal', 'Normal'], ['sharp', 'Sharp']]],
-    ['Lights to catch', 'rings', ONOFF],
-    ['Flip steering', 'invx', ONOFF],
-    ['Flip forward / back', 'invy', ONOFF],
-    ['Sound', 'muted', [['0', 'On'], ['1', 'Off']]],
-    ['Frame rate readout', 'fps', ONOFF],
+    ['Colors', 'theme', 'tiles', Object.keys(THEMES)],
+    ['World outside', 'world', 'tiles', ['journey'].concat(WORLDS.map((w, i) => String(i)))],
+    ['Picture', 'quality', 'seg', [['beautiful', 'Beautiful'], ['balanced', 'Balanced'], ['saver', 'Saver']]],
+    ['Tilt feel', 'feel', 'seg', [['gentle', 'Gentle'], ['normal', 'Normal'], ['sharp', 'Sharp']]],
+    ['Lights to catch', 'rings', 'switch', '1'],
+    ['Sound', 'muted', 'switch', '0'],
+    ['Flip steering', 'invx', 'switch', '1'],
+    ['Flip forward / back', 'invy', 'switch', '1'],
+    ['Show frame rate', 'fps', 'switch', '1'],
   ];
   function chip(key, val, text) {
     const b = document.createElement('button');
@@ -1763,16 +1852,32 @@ window.SlideAudio = (function () {
     if (key === 'theme') { const d = document.createElement('i'); d.style.background = 'linear-gradient(135deg,' + THEMES[val].sw + ')'; b.prepend(d); }
     return b;
   }
-  ROWS.forEach(([label, key, opts, wide]) => {
-    const cell = document.createElement('div'), name = document.createElement('span'), seg = document.createElement('div');
-    cell.className = 'cell' + (wide ? ' wide' : ''); name.textContent = label; seg.className = 'seg';
-    opts.forEach(([v, t]) => seg.appendChild(chip(key, v, t)));
-    cell.append(name, seg); $('settings').appendChild(cell);
+  ROWS.forEach(([label, key, kind, opts]) => {
+    const cell = document.createElement(kind === 'switch' ? 'button' : 'div'), name = document.createElement('span');
+    cell.className = 'cell ' + kind; name.textContent = label; cell.append(name);
+    if (kind === 'switch') {
+      cell.dataset.sw = key; cell.dataset.on = opts; cell.setAttribute('role', 'switch');
+      cell.append(document.createElement('i'));
+    } else {
+      const box = document.createElement('div');
+      box.className = 'box'; box.setAttribute('role', 'group'); box.setAttribute('aria-label', label);
+      if (kind === 'tiles') { const now = document.createElement('b'); now.dataset.now = key; name.append(now); }
+      opts.forEach((o) => {
+        const [v, t] = kind === 'tiles' ? [o, ''] : o, b = document.createElement('button');
+        b.dataset.key = key; b.dataset.val = v; b.textContent = t;
+        if (kind === 'tiles') { b.innerHTML = picture(key, v); b.title = nameOf(key, v); b.setAttribute('aria-label', b.title); }
+        box.append(b);
+      });
+      cell.append(box);
+    }
+    $('settings').append(cell);
   });
   Object.keys(THEMES).forEach((k) => $('themes').appendChild(chip('theme', k, THEMES[k].name)));
   document.addEventListener('click', (e) => {
     const b = e.target.closest && e.target.closest('button[data-key]');
     if (b) setCfg(b.dataset.key, b.dataset.val);
+    const w = e.target.closest && e.target.closest('button[data-sw]');
+    if (w) setCfg(w.dataset.sw, cfg[w.dataset.sw] === '1' ? '0' : '1');
   });
   const palArr = new Float32Array(36), accArr = new Float32Array(6);
   function applyCfg(key) {
@@ -1781,7 +1886,7 @@ window.SlideAudio = (function () {
       SlideAudio.setMuted(m);
       $('mute').setAttribute('aria-label', label); $('mute').title = label;
       $('muteIcon').setAttribute('d', m ? 'M15.5 9.5l5 5M20.5 9.5l-5 5' : 'M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11');
-    } else if (key === 'theme') { palArr.set(THEMES[cfg.theme].pal); accArr.set(THEMES[cfg.theme].acc); }
+    } else if (key === 'theme') { palArr.set(THEMES[cfg.theme].pal); accArr.set(THEMES[cfg.theme].acc); document.documentElement.style.setProperty('--sw', THEMES[cfg.theme].sw); }
     else if (key === 'quality') {
       Q = QUALITY[cfg.quality];
       scale0 = Math.min(window.devicePixelRatio || 1, Q.scale); scale = scale0;
@@ -1793,6 +1898,8 @@ window.SlideAudio = (function () {
       const on = cfg[b.dataset.key] === b.dataset.val;
       b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
     });
+    document.querySelectorAll('button[data-sw]').forEach((b) => b.setAttribute('aria-checked', cfg[b.dataset.sw] === b.dataset.on));
+    document.querySelectorAll('[data-now]').forEach((n) => { n.textContent = nameOf(n.dataset.now, cfg[n.dataset.now]); });
     dirty = true;
   }
   function setCfg(key, val) { cfg[key] = val; save(key, val); applyCfg(key); }
@@ -1825,11 +1932,13 @@ window.SlideAudio = (function () {
   const RING_SEEN = 46;          // lights fade in at this distance (matches shader.js)
   const RING_CLOSE = 14;         // once in sight a light comes no faster than this, however fast the ride is
   const RING_GAP = 30;           // and never closer than this behind the one before it
-  const ring = { list: [], streak: 0, flash: 0, rush: 0 };
+  const ring = { list: [], streak: 0, flash: 0, rush: 0, burst: 0, seed: 0, big: false };
+  const BURST_SECS = 0.9;        // the caught light bursts into glass shards for this long
   const ringArr = new Float32Array(12);
   S.rings = ring;
   function stepRings(dt) {
     ring.flash *= Math.exp(-dt * 3.5);
+    if (ring.burst > 0) { ring.burst += dt / BURST_SECS; if (ring.burst >= 1) ring.burst = 0; }
     if (ring.rush > 0) { ring.rush -= dt; S.hue = (S.hue + dt * 5) % 12; }
     ringArr.fill(0);
     if (cfg.rings !== '1' || !S.started) return;
@@ -1852,7 +1961,9 @@ window.SlideAudio = (function () {
         if (lined) {
           S.lights++; ring.streak++;
           const big = ring.streak % 5 === 0;
-          ring.flash = big ? 1 : 0.6; if (big) ring.rush = 4;
+          ring.flash = big ? 0.8 : 0.45; if (big) ring.rush = 4;
+          ring.burst = 0.001; ring.seed = Math.random() * 100; ring.big = big;
+          $('lights').classList.remove('pop'); void $('lights').offsetWidth; $('lights').classList.add('pop');
           SlideAudio.chime(ring.streak, big);
           $('lights').textContent = '\u2728 ' + S.lights;
         } else ring.streak = 0;
@@ -1905,6 +2016,7 @@ window.SlideAudio = (function () {
     if (!S.started) return;
     S.running = !p;
     $('paused').hidden = !p;
+    if (p) toastEl.classList.remove('show');      // it would show through the settings
     $('pauseIcon').setAttribute('d', p ? 'M8 5l11 7-11 7z' : 'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z');
     $('pause').setAttribute('aria-label', p ? 'Resume' : 'Pause'); $('pause').title = p ? 'Resume' : 'Pause';
     SlideAudio.pause(p);
@@ -2056,6 +2168,7 @@ window.SlideAudio = (function () {
     gl.uniform3f(U.uLight, light[0], light[1], light[2]);
     gl.uniform4fv(U.uRing, ringArr);
     gl.uniform1f(U.uFlash, ring.flash);
+    gl.uniform3f(U.uBurst, ring.burst, ring.seed, ring.big ? 1 : 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     if (S.running) SlideAudio.setSpeed((S.speed - V_MIN) / (V_MAX - V_MIN));
