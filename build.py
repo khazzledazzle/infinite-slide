@@ -36,7 +36,13 @@ site = ['index.html', 'shader.js', 'audio.js', 'main.js', 'manifest.webmanifest'
         'icon-180.png', 'icon-512.png', 'README.md']
 for d, _, fs in os.walk('a2hs'):
     site += [os.path.join(d, f) for f in sorted(fs) if f != '.DS_Store']
+# Fixed dates and permissions inside the zip, so a rebuild with no source change gives the
+# same file byte for byte and git shows nothing to commit.
 with zipfile.ZipFile('dist/infinite-slide-site.zip', 'w', zipfile.ZIP_DEFLATED) as z:
-    for f in site: z.write(f)
+    for f in site:
+        info = zipfile.ZipInfo(f.replace(os.sep, '/'), date_time=(2026, 1, 1, 0, 0, 0))
+        info.compress_type = zipfile.ZIP_DEFLATED
+        info.external_attr = 0o644 << 16
+        z.writestr(info, open(f, 'rb').read())
 print('built dist/infinite-slide.html (%d KB) and dist/infinite-slide-site.zip (%d files)'
       % (len(html) // 1024, len(site)))
