@@ -25,7 +25,7 @@ Open http://127.0.0.1:8765/ — arrow keys or WASD steer, drag works too, `M` mu
 npm i --no-save playwright-core
 node tests/check.mjs
 ```
-Opens the app in a hidden Chromium and runs 47 checks: things that have gone wrong before, and every setting. It cannot stand in for a real iPhone.
+Opens the app in a hidden Chromium and runs 56 checks: things that have gone wrong before, and every setting. It cannot stand in for a real iPhone.
 
 ## Test on iPhone / iPad (needs an https address)
 1. Open the https link in Safari.
@@ -46,11 +46,11 @@ Opens the app in a hidden Chromium and runs 47 checks: things that have gone wro
 Pause the ride to change any of these mid-ride. All are remembered on the device.
 - **Colors** — Bubblegum (the original), Deep Ocean, Lava, Northern Lights, Rainbow, Night. Also on the start screen.
 - **World outside** — Journey drifts through Deep space, Above the clouds, Underwater and Crystal cave, 80 seconds each with a 10 second fade; or pick one to stay in. Each world has its own light and sound.
-- **Picture** — Beautiful (the original), Balanced, Battery saver (softer, 30 pictures a second).
+- **Picture** — Beautiful (the original), Balanced, Saver (softer, 30 pictures a second).
 - **Tilt feel** — Gentle, Normal, Sharp: how far the device must tilt.
-- **Lights to catch** — glowing hoops on the left, middle or right. A slight tilt toward one catches it, with a flash and a bell; every fifth in a row sets the colors spinning. Missing one does nothing.
+- **Lights to catch** — glowing hoops on the left, middle or right. On by default. A slight tilt toward one catches it: it bursts into glass shards with a run of bells; every fifth in a row sets the colors spinning. Missing one does nothing.
 - **Flip steering**, **Flip forward / back**, **Sound**.
-- **Frame rate readout** — off unless switched on; shows pictures a second, picture size and quality.
+- **Show frame rate** — off unless switched on; shows pictures a second, picture size and quality.
 
 On a phone or tablet with a tilt sensor, Start shows a bubble that follows the tilt. Hold steady and the ride begins with that grip as neutral. Tap to skip.
 

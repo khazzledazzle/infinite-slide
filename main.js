@@ -46,7 +46,7 @@
   const WORLD_SECS = 80, WORLD_FADE = 10;    // a journey spends this long in each world, fading into the next at the end
   const cfg = {
     invx: load('invx', '0'), invy: load('invy', '0'), muted: load('muted', '0'), feel: load('feel', 'normal'),
-    theme: load('theme', 'bubblegum'), world: load('world', 'journey'), rings: load('rings', '0'),
+    theme: load('theme', 'bubblegum'), world: load('world', 'journey'), rings: load('rings', '1'),
     quality: load('quality', 'beautiful'), fps: load('fps', '0'),
   };
   if (!FEEL[cfg.feel]) cfg.feel = 'normal';
@@ -79,7 +79,7 @@
     const loc = gl.getAttribLocation(prog, 'p');
     gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
     ['uRes', 'uTime', 'uBase', 'uFrac', 'uSpeed', 'uRoll', 'uYaw', 'uSkyPitch', 'uK', 'uCam', 'uLook',
-     'uPal', 'uAccA', 'uAccB', 'uHue', 'uBlurN', 'uSkyN', 'uWA', 'uWB', 'uWMix', 'uLight', 'uRing', 'uFlash']
+     'uPal', 'uAccA', 'uAccB', 'uHue', 'uBlurN', 'uSkyN', 'uWA', 'uWB', 'uWMix', 'uLight', 'uRing', 'uFlash', 'uBurst']
       .forEach((n) => { U[n] = gl.getUniformLocation(prog, n); });
     gl.viewport(0, 0, canvas.width, canvas.height);
     glReady = true; dirty = true;
@@ -242,17 +242,39 @@
   $('mute').onclick = toggleMute;
 
   // ---------- settings: one place that applies, remembers and shows every choice ----------
-  const ONOFF = [['0', 'Off'], ['1', 'On']];
+  // The pictures on the settings page are little pieces of the ride: glass panels in each theme's
+  // own colours, and the view outside in each world.
+  function glass(pal) {
+    let t = '', n = 0;
+    for (let y = 0; y < 2; y++) for (let x = -1; x < 6; x++) {
+      const c = 'rgb(' + pal.slice((n * 5 % 12) * 3, (n * 5 % 12) * 3 + 3).map((v) => Math.round(v * 235)) + ')', X = x * 10, Y = y * 20, up = (x + y) & 1;
+      t += '<path fill="' + c + '" d="M' + (up ? [X, Y + 20, X + 10, Y, X + 20, Y + 20] : [X, Y, X + 20, Y, X + 10, Y + 20]).join(' ') + 'z"/>'; n++;
+    }
+    return '<g stroke="#150a2c" stroke-width="1.8" stroke-linejoin="round">' + t + '</g>';
+  }
+  const VIEWS = [
+    // Deep space, Above the clouds, Underwater, Crystal cave
+    '<path fill="#0a0620" d="M0 0h60v40H0z"/><path fill="#3b1a6e" opacity=".6" d="M0 30Q25 12 60 22V40H0z"/><g fill="#fff"><circle cx="9" cy="9" r="1"/><circle cx="20" cy="20" r=".7"/><circle cx="28" cy="7" r="1.4"/><circle cx="40" cy="15" r=".8"/><circle cx="51" cy="8" r="1.1"/><circle cx="47" cy="28" r=".9"/><circle cx="13" cy="31" r=".9"/><circle cx="32" cy="27" r=".6"/></g>',
+    '<path fill="#3f74d8" d="M0 0h60v14H0z"/><path fill="#c98fb8" d="M0 12h60v9H0z"/><path fill="#ffb184" d="M0 19h60v21H0z"/><circle cx="43" cy="18" r="6" fill="#fff2cf"/><path fill="#fff" opacity=".95" d="M0 31q5-8 13-4 6-8 14-1 7-5 12 2 8-6 21 1V40H0z"/>',
+    '<path fill="#023a66" d="M0 0h60v40H0z"/><path fill="#17b6c4" opacity=".55" d="M18 0h10L14 40H-2zM36 0h13l5 40H38z"/><g fill="none" stroke="#d6ffff" stroke-width="1.2"><circle cx="15" cy="25" r="3"/><circle cx="33" cy="13" r="2.2"/><circle cx="46" cy="29" r="4"/><circle cx="26" cy="33" r="1.6"/></g>',
+    '<path fill="#120a26" d="M0 0h60v40H0z"/><path fill="#ff5fb7" d="M8 40l3-20 6-5 5 25z"/><path fill="#9a4bff" d="M24 40l5-29 6-4 4 33z"/><path fill="#36c8f4" d="M42 40l2-17 6-5 5 22z"/><path fill="#fff" opacity=".35" d="M17 15l5 25h-6zM35 7l4 33h-6zM50 18l5 22h-6z"/><path fill="#7a4dff" d="M14 0l4 10 5-10zM44 0l3 13 5-13z"/>',
+  ];
+  const slice = (i) => '<svg x="' + i * 15 + '" width="15" height="40" viewBox="' + [22, 34, 30, 24][i] + ' 0 15 40">' + VIEWS[i] + '</svg>';
+  const picture = (key, v) => '<svg viewBox="0 0 60 40" preserveAspectRatio="xMidYMid slice" aria-hidden="true">'
+    + (key === 'theme' ? glass(THEMES[v].pal) : v === 'journey' ? [0, 1, 2, 3].map(slice).join('') : VIEWS[+v]) + '</svg>';
+  const nameOf = (key, v) => (key === 'theme' ? THEMES[v].name : v === 'journey' ? 'Journey through all four' : WORLDS[+v].name);
+
+  // kind: tiles (pictures), seg (pick one of a few words), switch (on or off; the value that means on)
   const ROWS = [
-    ['Colors', 'theme', Object.keys(THEMES).map((k) => [k, THEMES[k].name]), true],
-    ['World outside', 'world', [['journey', 'Journey']].concat(WORLDS.map((w, i) => [String(i), w.short]))],
-    ['Picture', 'quality', [['beautiful', 'Beautiful'], ['balanced', 'Balanced'], ['saver', 'Battery saver']]],
-    ['Tilt feel', 'feel', [['gentle', 'Gentle'], ['normal', 'Normal'], ['sharp', 'Sharp']]],
-    ['Lights to catch', 'rings', ONOFF],
-    ['Flip steering', 'invx', ONOFF],
-    ['Flip forward / back', 'invy', ONOFF],
-    ['Sound', 'muted', [['0', 'On'], ['1', 'Off']]],
-    ['Frame rate readout', 'fps', ONOFF],
+    ['Colors', 'theme', 'tiles', Object.keys(THEMES)],
+    ['World outside', 'world', 'tiles', ['journey'].concat(WORLDS.map((w, i) => String(i)))],
+    ['Picture', 'quality', 'seg', [['beautiful', 'Beautiful'], ['balanced', 'Balanced'], ['saver', 'Saver']]],
+    ['Tilt feel', 'feel', 'seg', [['gentle', 'Gentle'], ['normal', 'Normal'], ['sharp', 'Sharp']]],
+    ['Lights to catch', 'rings', 'switch', '1'],
+    ['Sound', 'muted', 'switch', '0'],
+    ['Flip steering', 'invx', 'switch', '1'],
+    ['Flip forward / back', 'invy', 'switch', '1'],
+    ['Show frame rate', 'fps', 'switch', '1'],
   ];
   function chip(key, val, text) {
     const b = document.createElement('button');
@@ -260,16 +282,32 @@
     if (key === 'theme') { const d = document.createElement('i'); d.style.background = 'linear-gradient(135deg,' + THEMES[val].sw + ')'; b.prepend(d); }
     return b;
   }
-  ROWS.forEach(([label, key, opts, wide]) => {
-    const cell = document.createElement('div'), name = document.createElement('span'), seg = document.createElement('div');
-    cell.className = 'cell' + (wide ? ' wide' : ''); name.textContent = label; seg.className = 'seg';
-    opts.forEach(([v, t]) => seg.appendChild(chip(key, v, t)));
-    cell.append(name, seg); $('settings').appendChild(cell);
+  ROWS.forEach(([label, key, kind, opts]) => {
+    const cell = document.createElement(kind === 'switch' ? 'button' : 'div'), name = document.createElement('span');
+    cell.className = 'cell ' + kind; name.textContent = label; cell.append(name);
+    if (kind === 'switch') {
+      cell.dataset.sw = key; cell.dataset.on = opts; cell.setAttribute('role', 'switch');
+      cell.append(document.createElement('i'));
+    } else {
+      const box = document.createElement('div');
+      box.className = 'box'; box.setAttribute('role', 'group'); box.setAttribute('aria-label', label);
+      if (kind === 'tiles') { const now = document.createElement('b'); now.dataset.now = key; name.append(now); }
+      opts.forEach((o) => {
+        const [v, t] = kind === 'tiles' ? [o, ''] : o, b = document.createElement('button');
+        b.dataset.key = key; b.dataset.val = v; b.textContent = t;
+        if (kind === 'tiles') { b.innerHTML = picture(key, v); b.title = nameOf(key, v); b.setAttribute('aria-label', b.title); }
+        box.append(b);
+      });
+      cell.append(box);
+    }
+    $('settings').append(cell);
   });
   Object.keys(THEMES).forEach((k) => $('themes').appendChild(chip('theme', k, THEMES[k].name)));
   document.addEventListener('click', (e) => {
     const b = e.target.closest && e.target.closest('button[data-key]');
     if (b) setCfg(b.dataset.key, b.dataset.val);
+    const w = e.target.closest && e.target.closest('button[data-sw]');
+    if (w) setCfg(w.dataset.sw, cfg[w.dataset.sw] === '1' ? '0' : '1');
   });
   const palArr = new Float32Array(36), accArr = new Float32Array(6);
   function applyCfg(key) {
@@ -278,7 +316,7 @@
       SlideAudio.setMuted(m);
       $('mute').setAttribute('aria-label', label); $('mute').title = label;
       $('muteIcon').setAttribute('d', m ? 'M15.5 9.5l5 5M20.5 9.5l-5 5' : 'M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11');
-    } else if (key === 'theme') { palArr.set(THEMES[cfg.theme].pal); accArr.set(THEMES[cfg.theme].acc); }
+    } else if (key === 'theme') { palArr.set(THEMES[cfg.theme].pal); accArr.set(THEMES[cfg.theme].acc); document.documentElement.style.setProperty('--sw', THEMES[cfg.theme].sw); }
     else if (key === 'quality') {
       Q = QUALITY[cfg.quality];
       scale0 = Math.min(window.devicePixelRatio || 1, Q.scale); scale = scale0;
@@ -290,6 +328,8 @@
       const on = cfg[b.dataset.key] === b.dataset.val;
       b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
     });
+    document.querySelectorAll('button[data-sw]').forEach((b) => b.setAttribute('aria-checked', cfg[b.dataset.sw] === b.dataset.on));
+    document.querySelectorAll('[data-now]').forEach((n) => { n.textContent = nameOf(n.dataset.now, cfg[n.dataset.now]); });
     dirty = true;
   }
   function setCfg(key, val) { cfg[key] = val; save(key, val); applyCfg(key); }
@@ -322,11 +362,13 @@
   const RING_SEEN = 46;          // lights fade in at this distance (matches shader.js)
   const RING_CLOSE = 14;         // once in sight a light comes no faster than this, however fast the ride is
   const RING_GAP = 30;           // and never closer than this behind the one before it
-  const ring = { list: [], streak: 0, flash: 0, rush: 0 };
+  const ring = { list: [], streak: 0, flash: 0, rush: 0, burst: 0, seed: 0, big: false };
+  const BURST_SECS = 0.9;        // the caught light bursts into glass shards for this long
   const ringArr = new Float32Array(12);
   S.rings = ring;
   function stepRings(dt) {
     ring.flash *= Math.exp(-dt * 3.5);
+    if (ring.burst > 0) { ring.burst += dt / BURST_SECS; if (ring.burst >= 1) ring.burst = 0; }
     if (ring.rush > 0) { ring.rush -= dt; S.hue = (S.hue + dt * 5) % 12; }
     ringArr.fill(0);
     if (cfg.rings !== '1' || !S.started) return;
@@ -349,7 +391,9 @@
         if (lined) {
           S.lights++; ring.streak++;
           const big = ring.streak % 5 === 0;
-          ring.flash = big ? 1 : 0.6; if (big) ring.rush = 4;
+          ring.flash = big ? 0.8 : 0.45; if (big) ring.rush = 4;
+          ring.burst = 0.001; ring.seed = Math.random() * 100; ring.big = big;
+          $('lights').classList.remove('pop'); void $('lights').offsetWidth; $('lights').classList.add('pop');
           SlideAudio.chime(ring.streak, big);
           $('lights').textContent = '\u2728 ' + S.lights;
         } else ring.streak = 0;
@@ -402,6 +446,7 @@
     if (!S.started) return;
     S.running = !p;
     $('paused').hidden = !p;
+    if (p) toastEl.classList.remove('show');      // it would show through the settings
     $('pauseIcon').setAttribute('d', p ? 'M8 5l11 7-11 7z' : 'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z');
     $('pause').setAttribute('aria-label', p ? 'Resume' : 'Pause'); $('pause').title = p ? 'Resume' : 'Pause';
     SlideAudio.pause(p);
@@ -553,6 +598,7 @@
     gl.uniform3f(U.uLight, light[0], light[1], light[2]);
     gl.uniform4fv(U.uRing, ringArr);
     gl.uniform1f(U.uFlash, ring.flash);
+    gl.uniform3f(U.uBurst, ring.burst, ring.seed, ring.big ? 1 : 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     if (S.running) SlideAudio.setSpeed((S.speed - V_MIN) / (V_MAX - V_MIN));

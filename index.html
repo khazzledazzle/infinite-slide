@@ -45,21 +45,48 @@
   #hud svg { width: 22px; height: 22px; display: block; fill: none; stroke: #fff; stroke-width: 2;
     stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
   #hud svg .solid { fill: #fff; stroke: none; }
-  #paused { background: rgba(7,3,15,.55); z-index: 9; }
-  #paused h1 { font-size: clamp(20px, 5vh, 34px); }
-  #paused { gap: 10px; }
+  /* Settings (pause screen). The panel sits on the left and the ride stays in view on the right,
+     so colours and worlds show there as they are picked. Sized in em from one font-size that
+     follows the stage, not the window, because the stage may be turned sideways. */
+  #paused { z-index: 9; flex-direction: row; align-items: stretch; justify-content: space-between; text-align: left;
+    font-family: ui-rounded, -apple-system, system-ui, sans-serif;
+    font-size: clamp(9px, min(3.9cqh, 1.9cqw), 20px); gap: 0;
+    padding: max(.9em, env(safe-area-inset-top)) max(1.2em, env(safe-area-inset-right))
+             max(.9em, env(safe-area-inset-bottom)) max(1.2em, env(safe-area-inset-left));
+    background: linear-gradient(90deg, rgba(14,5,34,.95), rgba(14,5,34,.88) 54%, rgba(14,5,34,0) 74%); }
+  #panel { width: 27em; display: flex; flex-direction: column; justify-content: center; gap: .7em; }
+  #paused h1 { font-size: 1.7em; line-height: 1.1; letter-spacing: 0; align-self: flex-start; }
+  #settings { display: grid; grid-template-columns: 1fr 1fr; gap: .75em 1.6em; }
+  .cell { display: flex; flex-direction: column; gap: .35em; min-width: 0; color: #d9cdf5; }
+  .cell > span { font-size: .84em; line-height: 1.2; }
+  .cell b { color: #fff; font-weight: 700; margin-left: .6em; }
+  .cell.tiles { grid-column: 1 / -1; }
+  .box { display: flex; }
+  .tiles .box { gap: .5em; }
+  .tiles .box button { flex: 1; height: 2.9em; padding: 0; border-radius: .55em; overflow: hidden; background: #150a2c;
+    box-shadow: 0 0 0 1px rgba(255,255,255,.2); transition: transform .18s, box-shadow .18s; }
+  .tiles svg { width: 100%; height: 100%; display: block; }
+  .tiles .box button.on { transform: translateY(-.12em); box-shadow: 0 0 0 .16em #fff, 0 0 1.1em .1em rgba(255,140,220,.75); }
+  .seg .box { background: rgba(255,255,255,.1); border-radius: 99em; padding: .16em; }
+  .seg .box button { flex: 1; background: none; border-radius: 99em; padding: .45em .2em; font-size: .8em; line-height: 1.2; color: #e6dcff; }
+  .seg .box button.on { background: #fff; color: #14082a; font-weight: 700; }
+  /* On and off: the bubble from the Ready screen, sliding in a chute lit in the ride's colours. */
+  .cell.switch { flex-direction: row; align-items: center; justify-content: space-between; gap: .6em; background: none; padding: .1em 0; text-align: left; }
+  .switch i { flex: none; width: 2.7em; height: 1.55em; border-radius: 99em; background: rgba(255,255,255,.14); position: relative; box-shadow: inset 0 0 0 1px rgba(255,255,255,.22); }
+  .switch i::after { content: ""; position: absolute; left: .17em; top: .17em; width: 1.21em; height: 1.21em; border-radius: 50%; background: #a99bcb; transition: transform .18s, background .18s; }
+  .switch[aria-checked="true"] i { background: linear-gradient(90deg, var(--sw, #ff5fb7,#9a4bff)); box-shadow: 0 0 .8em rgba(255,140,220,.45); }
+  .switch[aria-checked="true"] i::after { transform: translateX(1.15em); background: radial-gradient(circle at 35% 35%, #fff, #ffe3f6 60%, #e2c4ff); }
+  #paused #resume { align-self: flex-end; font-size: 1.15em; margin-bottom: .3em; }
+  #paused button:focus-visible { outline: .16em solid #fff; outline-offset: .16em; }
+  .rot #paused { padding: 14px 58px; }
   .pill { font-size: clamp(15px, 3.4vh, 20px); font-weight: 700; padding: .5em 1.8em; border-radius: 999px;
     background: linear-gradient(90deg, #ff3fa4, #9a4bff); box-shadow: 0 0 22px rgba(255,63,190,.45); }
-  /* Choices: small pill buttons, the chosen one filled. Used on the start screen and in the pause settings. */
+  /* Choices on the start screen: small pill buttons, the chosen one filled. */
   .chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; line-height: 1; padding: 6px 10px; border-radius: 999px;
     background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.28); color: #e6dcff; white-space: nowrap; }
   .chip.on { background: #fff; color: #14082a; border-color: #fff; font-weight: 700; }
   .chip i { width: 12px; height: 12px; border-radius: 50%; display: block; border: 1px solid rgba(255,255,255,.5); }
-  .seg, #themes { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; }
-  #settings { display: grid; grid-template-columns: 1fr 1fr; gap: 7px 22px; max-width: 680px; }
-  #settings .cell { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; color: #b9a9e0; }
-  #settings .cell.wide { grid-column: 1 / -1; }
-  #settings .cell:last-child:nth-child(even) { grid-column: 1 / -1; }
+  #themes { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; }
   /* Ready, Set, Slide */
   #ready { background: rgba(7,3,15,.62); z-index: 12; }
   #ready h1 { font-size: clamp(22px, 6vh, 40px); }
@@ -72,6 +99,9 @@
     background: rgba(20,8,40,.55); color: #fff; pointer-events: none; }
   #lights { bottom: max(12px, env(safe-area-inset-bottom)); font-size: 16px; font-weight: 700; }
   #fps { top: max(10px, env(safe-area-inset-top)); font: 12px ui-monospace, Menlo, monospace; }
+  #lights.pop { animation: pop .5s cubic-bezier(.2,1.6,.4,1); }
+  @keyframes pop { 30% { transform: scale(1.45); background: #fff; color: #14082a; } }
+  @media (prefers-reduced-motion: reduce) { #lights.pop { animation: none; } #paused * { transition: none !important; } }
   #lights[hidden], #fps[hidden] { display: none; }
   /* Home-screen guide (a2hs/), restyled to match the start screen. */
   .adhs-container, .adhs-container * { font-family: -apple-system, system-ui, "Helvetica Neue", sans-serif !important; }
@@ -93,7 +123,7 @@
     background: rgba(20,8,40,.7); font-size: 14px; color: #eadfff; text-align: center;
     opacity: 0; transition: opacity .5s; pointer-events: none; }
   #toast.show { opacity: 1; }
-  #stage { position: fixed; left: 0; top: 0; width: 100%; height: 100%; transform-origin: top left; overflow: hidden; }
+  #stage { position: fixed; left: 0; top: 0; width: 100%; height: 100%; transform-origin: top left; overflow: hidden; container-type: size; }
   /* Sideways mode: the phone is locked to portrait, so the whole ride is drawn turned 90 degrees. */
   .rot .overlay { padding: 16px 58px; }
   .rot #hud { top: 14px; right: 58px; }
@@ -118,8 +148,10 @@
 <div id="fps" hidden></div>
 
 <div id="paused" class="overlay" hidden>
-  <h1>PAUSED</h1>
-  <div id="settings"></div>
+  <div id="panel">
+    <h1>Paused</h1>
+    <div id="settings"></div>
+  </div>
   <button id="resume" class="pill">Keep riding</button>
 </div>
 

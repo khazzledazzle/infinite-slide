@@ -28,7 +28,8 @@ uniform int   uWB;
 uniform float uWMix;
 uniform vec3  uLight;    // light tint of the current world
 uniform vec4  uRing[3];  // lights to catch: distance ahead, centre x, centre y, strength
-uniform float uFlash;    // burst when a light is caught
+uniform float uFlash;    // glow over the picture when a light is caught
+uniform vec3  uBurst;    // caught light bursting: progress 0 to 1 (0 = none), seed, 1 = fifth in a row
 out vec4 outColor;
 
 const float PI = 3.14159265;
@@ -322,6 +323,31 @@ void main(){
     col += (vec3(1.0, 0.84, 0.42) + 0.5 * pal(uTime * 0.4 + float(r) * 4.0)) * g * fade;
   }
   col += vec3(1.0, 0.9, 0.7) * uFlash * (0.2 + 0.6 * exp(-dot(uv, uv) * 2.5));
+
+  // A caught light bursts: its hoop opens past the rider and throws out shards of the slide's glass.
+  if (uBurst.x > 0.0) {
+    float t = uBurst.x, o = 1.0 - pow(1.0 - t, 3.0), left = 1.0 - t;
+    vec2 q = uv - (1.6 * uK - uLook);
+    float r = length(q), an = atan(q.y, q.x) / (2.0 * PI) + 0.5;
+    float rw = 0.012 + 0.05 * o, rd = r - (0.14 + 1.05 * o);
+    col += (vec3(1.0, 0.9, 0.6) + pal(an * 12.0 + uBurst.y)) * exp(-rd * rd / (rw * rw)) * left * 1.5;
+    for (int k = 0; k < 3; k++) {
+      float N = 11.0 + float(k) * 4.0 + uBurst.z * 4.0, s = uBurst.y + float(k) * 19.7;
+      float sec = an * N + h11(s) * N, id = mod(floor(sec), N);
+      float h = h21(vec2(id, s)), h2 = h21(vec2(id + 31.0, s));
+      float dist = 0.12 + o * (0.35 + 0.95 * h);
+      float th = (fract(sec) - 0.5) / N * 2.0 * PI + (h2 - 0.5) * 0.12;
+      vec2 e = vec2(r * cos(th) - dist, r * sin(th));      // shard's own space, pointing outward
+      float ro = (h - 0.5) * 9.0 * t + h2 * 6.0;
+      e = vec2(e.x * cos(ro) - e.y * sin(ro), e.x * sin(ro) + e.y * cos(ro));
+      float size = (0.030 + 0.042 * h2) * (0.5 + o) * smoothstep(0.0, 0.35, left);
+      float tri = max(abs(e.x) * 0.866 + e.y * 0.5, -e.y) - size * 0.5;
+      vec3 g = pal(h * 12.0 + uBurst.y); g = g * g * 0.95 + 0.05;
+      float glint = 0.75 + 0.6 * sin(ro * 3.0);
+      col = mix(col, g * glint, (1.0 - smoothstep(-0.002, 0.003, tri)) * 0.95);
+      col += g * exp(-max(tri, 0.0) * 60.0) * 0.35 * left;
+    }
+  }
 
   float vig = 1.0 - 0.32 * dot(uv, uv);
   col *= vig;
