@@ -4,9 +4,10 @@ An endless first-person ride down a glowing slide. Static web page: no build ste
 
 ## Files
 - `index.html` — page, start screen, buttons
-- `shader.js` — the slide visuals (WebGL2 fragment shader)
-- `main.js` — tilt / touch / keyboard input, speed, full screen, wake lock
-- `audio.js` — whoosh and generated music
+- `shader.js` — the slide visuals (WebGL2 fragment shader): slide, color themes, the four worlds outside, the lights to catch
+- `main.js` — tilt / touch / keyboard input, speed, settings, worlds, lights, full screen, wake lock
+- `audio.js` — whoosh and generated music, a different sound for each world, the bell for a caught light
+- `sw.js` — keeps a copy on the device so the ride starts with no signal
 - `manifest.webmanifest`, `icon-*.png` — home-screen app setup
 - `a2hs/` — home-screen walkthrough pop-up (philfung/add-to-homescreen 4.6.0, MIT); shows on phones (not iPad) in a browser, up to 3 times, never in the home-screen app
 - `build.py` — rebuilds `dist/` (single-file copy and site zip) from the files above; run `python3 build.py` after every change
@@ -24,7 +25,7 @@ Open http://127.0.0.1:8765/ — arrow keys or WASD steer, drag works too, `M` mu
 npm i --no-save playwright-core
 node tests/check.mjs
 ```
-Opens the app in a hidden Chromium and checks 23 things that have gone wrong before. It cannot stand in for a real iPhone.
+Opens the app in a hidden Chromium and runs 45 checks: things that have gone wrong before, and every setting. It cannot stand in for a real iPhone.
 
 ## Test on iPhone / iPad (needs an https address)
 1. Open the https link in Safari.
@@ -40,6 +41,21 @@ Opens the app in a hidden Chromium and checks 23 things that have gone wrong bef
 - Speed never drops below a slow crawl and tops out at a ceiling.
 - A finger resting on the screen does nothing; drag about a centimetre to steer by touch.
 - Paused, the ride stops drawing and the screen is allowed to sleep. Muted, the sound engine stops.
+
+## Settings
+Pause the ride to change any of these mid-ride. All are remembered on the device.
+- **Colors** — Bubblegum (the original), Deep Ocean, Lava, Northern Lights, Rainbow, Night. Also on the start screen.
+- **World outside** — Journey drifts through Deep space, Above the clouds, Underwater and Crystal cave, 80 seconds each with a 10 second fade; or pick one to stay in. Each world has its own light and sound.
+- **Picture** — Beautiful (the original), Balanced, Battery saver (softer, 30 pictures a second).
+- **Tilt feel** — Gentle, Normal, Sharp: how far the device must tilt.
+- **Lights to catch** — glowing hoops on the left, middle or right. Steer through one for a flash and a bell; every fifth in a row sets the colors spinning. Missing one does nothing.
+- **Flip steering**, **Flip forward / back**, **Sound**.
+- **Frame rate readout** — off unless switched on; shows pictures a second, picture size and quality.
+
+On a phone or tablet with a tilt sensor, Start shows a bubble that follows the tilt. Hold steady and the ride begins with that grip as neutral. Tap to skip.
+
+## On the TV
+A web page cannot send its picture to an Apple TV by itself (Safari only AirPlays ordinary video files). What works with no extra code: turn rotation lock **off**, hold the iPhone sideways, then Control Center > Screen Mirroring > the Apple TV. The phone stays the controller and the TV shows the ride. With rotation lock on, the TV shows the ride turned on its side. Not tried on a real Apple TV yet.
 
 ## Not tested yet
 Tilt on a real iPhone or iPad, home-screen full screen, and frame rate on device.
