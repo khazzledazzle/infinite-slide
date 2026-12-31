@@ -99,9 +99,7 @@
     background: rgba(20,8,40,.55); color: #fff; pointer-events: none; }
   #lights { bottom: max(12px, env(safe-area-inset-bottom)); font-size: 16px; font-weight: 700; }
   #fps { top: max(10px, env(safe-area-inset-top)); font: 12px ui-monospace, Menlo, monospace; }
-  #lights.pop { animation: pop .5s cubic-bezier(.2,1.6,.4,1); }
-  @keyframes pop { 30% { transform: scale(1.45); background: #fff; color: #14082a; } }
-  @media (prefers-reduced-motion: reduce) { #lights.pop { animation: none; } #paused * { transition: none !important; } }
+  @media (prefers-reduced-motion: reduce) { #paused * { transition: none !important; } }
   #lights[hidden], #fps[hidden] { display: none; }
   /* Home-screen guide (a2hs/), restyled to match the start screen. */
   .adhs-container, .adhs-container * { font-family: -apple-system, system-ui, "Helvetica Neue", sans-serif !important; }

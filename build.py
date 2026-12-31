@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Rebuild dist/ from the live files: one self-contained HTML file and a zip of the site.
 Run after every change:  python3 build.py"""
-import base64, json, mimetypes, os, re, zipfile
+import base64, hashlib, json, mimetypes, os, re, zipfile
 
 here = os.path.dirname(os.path.abspath(__file__))
 os.chdir(here)
@@ -36,6 +36,15 @@ site = ['index.html', 'shader.js', 'audio.js', 'main.js', 'sw.js', 'manifest.web
         'icon-180.png', 'icon-512.png', 'README.md']
 for d, _, fs in os.walk('a2hs'):
     site += [os.path.join(d, f) for f in sorted(fs) if f != '.DS_Store']
+# The offline copy's version comes from what is in the files, so any change replaces the whole set.
+digest = hashlib.sha256()
+for f in site:
+    if f not in ('sw.js', 'README.md'):
+        digest.update(open(f, 'rb').read())
+sw = read('sw.js')
+stamped = re.sub(r"const CACHE = '[^']*'", "const CACHE = 'infinite-slide-%s'" % digest.hexdigest()[:10], sw)
+if stamped != sw:
+    open('sw.js', 'w', encoding='utf-8').write(stamped)
 # Fixed dates and permissions inside the zip, so a rebuild with no source change gives the
 # same file byte for byte and git shows nothing to commit.
 with zipfile.ZipFile('dist/infinite-slide-site.zip', 'w', zipfile.ZIP_DEFLATED) as z:
