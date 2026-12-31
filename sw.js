@@ -2,7 +2,7 @@
 // Every file is answered from the saved copy. A new version is downloaded as one complete set, beside
 // the old one, and only then takes over, so old and new files never mix. It shows the next time the
 // app is opened. build.py writes the version below from the files' contents; do not edit it by hand.
-const CACHE = 'infinite-slide-76274b35ad';
+const CACHE = 'infinite-slide-1e3fe3de9d';
 const CORE = ['./', 'index.html', 'shader.js', 'audio.js', 'main.js', 'manifest.webmanifest',
   'icon-180.png', 'icon-512.png', 'a2hs/add-to-homescreen.min.css', 'a2hs/add-to-homescreen.min.js'];
 

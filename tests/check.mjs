@@ -299,6 +299,7 @@ try {
     await page.click('#start'); await page.waitForTimeout(300);
     check('light counter shows when lights are on', await page.isVisible('#lights'), '');
     const put = (cx) => page.evaluate((cx) => { const S = window.__slide; S.rings.list = [{ d: S.dist + 8, cx, done: false }]; }, cx);
+    await page.evaluate(() => { window.__blinks = 0; document.getElementById('lights').addEventListener('animationstart', () => window.__blinks++); });
     await put(0);
     const burst = await page.evaluate(() => new Promise((done) => { let top = 0; const t0 = performance.now(), id = setInterval(() => {
       top = Math.max(top, window.__slide.rings.burst); if (performance.now() - t0 > 2200) { clearInterval(id); done([top, window.__slide.rings.burst]); } }, 10); }));
@@ -311,6 +312,7 @@ try {
     await page.keyboard.up('ArrowRight');
     const right = await page.evaluate(() => window.__slide.rings.streak);
     const shown = await page.textContent('#lights');
+    check('the count changes without blinking', await page.evaluate(() => window.__blinks) === 0, '');
     // Easy enough for kids: a slight tilt is enough, and top speed still leaves time to react.
     await page.evaluate(() => { window.__tilt = 0; setInterval(() => { const a = window.__tilt * Math.PI / 180, e = new Event('devicemotion');
       e.accelerationIncludingGravity = { x: 9.8 * Math.sin(a), y: -6.9 * Math.cos(a), z: -6.9 * Math.cos(a) }; window.dispatchEvent(e); }, 16); });

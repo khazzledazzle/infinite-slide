@@ -394,7 +394,6 @@
           const big = ring.streak % 5 === 0;
           ring.flash = big ? 0.8 : 0.45; if (big) ring.rush = 4;
           ring.burst = 0.001; ring.seed = Math.random() * 100; ring.big = big;
-          $('lights').classList.remove('pop'); void $('lights').offsetWidth; $('lights').classList.add('pop');
           SlideAudio.chime(ring.streak, big);
         } else ring.streak = 0;
         $('lights').textContent = '\u2728 ' + ring.streak;
