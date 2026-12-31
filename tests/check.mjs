@@ -200,6 +200,17 @@ try {
     await page.close();
   }
 
+  // 2b2. Leaving the page before Start must not leave the ride silent.
+  {
+    const { page } = await open();
+    await page.evaluate(() => { let v = 'hidden'; Object.defineProperty(document, 'visibilityState', { get: () => v });
+      document.dispatchEvent(new Event('visibilitychange')); v = 'visible'; document.dispatchEvent(new Event('visibilitychange')); });
+    await page.click('#start'); await page.waitForTimeout(600);
+    const st = await page.evaluate(() => window.SlideAudio.state);
+    check('sound plays after leaving and coming back before Start', st === 'running', st);
+    await page.close();
+  }
+
   // 2c. Muted sound must stop working, not just go quiet.
   {
     const { page } = await open();
@@ -292,13 +303,13 @@ try {
     const burst = await page.evaluate(() => new Promise((done) => { let top = 0; const t0 = performance.now(), id = setInterval(() => {
       top = Math.max(top, window.__slide.rings.burst); if (performance.now() - t0 > 2200) { clearInterval(id); done([top, window.__slide.rings.burst]); } }, 10); }));
     check('a caught light bursts, then the picture clears', burst[0] > 0.8 && burst[1] === 0, 'reached ' + burst[0].toFixed(2));
-    const mid = await page.evaluate(() => window.__slide.lights);
+    const mid = await page.evaluate(() => window.__slide.rings.streak);
     await put(0.36); await page.waitForTimeout(1200);
-    const missed = await page.evaluate(() => [window.__slide.lights, window.__slide.speed > 3]);
+    const missed = await page.evaluate(() => [document.getElementById('lights').textContent, window.__slide.speed > 3]);
     await page.keyboard.down('ArrowRight'); await page.waitForTimeout(700);
     await put(0.36); await page.waitForTimeout(1200);
     await page.keyboard.up('ArrowRight');
-    const right = await page.evaluate(() => window.__slide.lights);
+    const right = await page.evaluate(() => window.__slide.rings.streak);
     const shown = await page.textContent('#lights');
     // Easy enough for kids: a slight tilt is enough, and top speed still leaves time to react.
     await page.evaluate(() => { window.__tilt = 0; setInterval(() => { const a = window.__tilt * Math.PI / 180, e = new Event('devicemotion');
@@ -308,15 +319,36 @@ try {
     await page.waitForTimeout(1200);
     const lean = await page.evaluate(() => Math.sign(window.__slide.steer));
     await put(0.36 * lean); await page.waitForTimeout(1200);
-    const slight = await page.evaluate(() => [window.__slide.lights, window.__slide.steer]);
+    const slight = await page.evaluate(() => [window.__slide.rings.streak, window.__slide.steer]);
     const seen = await page.evaluate(() => new Promise((done) => { const S = window.__slide; S.speed = 46; window.__tilt = 0;
       S.rings.list = [{ d: S.dist + 45, cx: 0, done: false }]; const r = S.rings.list[0], t0 = performance.now();
       const id = setInterval(() => { S.speed = 46; if (r.done || performance.now() - t0 > 8000) { clearInterval(id); done((performance.now() - t0) / 1000); } }, 10); }));
-    check('a slight tilt (9 degrees) catches a side light', slight[0] === 3, slight[0] + ' caught, steer ' + slight[1].toFixed(2));
+    check('a slight tilt (9 degrees) catches a side light', slight[0] === 2, slight[0] + ' caught, steer ' + slight[1].toFixed(2));
     check('at top speed a light is in sight for over 2.5 seconds', seen > 2.5 && seen < 8, seen.toFixed(1) + ' s');
     check('riding straight catches a middle light', mid === 1, mid + ' caught');
-    check('missing a light costs nothing', missed[0] === 1 && missed[1], 'still ' + missed[0] + ' caught, ride carries on');
-    check('steering right catches a light on the right', right === 2 && /2/.test(shown), right + ' caught');
+    check('missing a light takes the streak back to 0', /\b0$/.test(missed[0]) && missed[1], 'shows ' + missed[0] + ', ride carries on');
+    check('steering right catches a light on the right', right === 1 && /\b1$/.test(shown), 'streak ' + right + ', shows ' + shown);
+    // The notes for a catch come from the chord that is sounding, in every world.
+    const tuned = await page.evaluate(async () => {
+      const A = window.SlideAudio, make = BaseAudioContext.prototype.createOscillator, out = [];
+      let made = [];
+      BaseAudioContext.prototype.createOscillator = function () { const o = make.call(this); made.push(o); return o; };
+      for (let w = 0; w < 4; w++) {
+        document.querySelector('#settings [data-key=world][data-val="' + w + '"]').click();
+        for (let k = 1; k <= 5; k++) {
+          await new Promise((r) => setTimeout(r, 120));
+          A.chime(k, k === 5);            // the first call may also book the next chord's pad notes
+          made = []; A.chime(k, k === 5);
+          const chord = new Set(A.sounding.flatMap((c) => c.notes.map((n) => n % 12)));
+          const notes = made.map((o) => 69 + 12 * Math.log2(o.frequency.value / 440));
+          out.push(notes.length >= 3 && chord.size > 0 && notes.every((n) => Math.abs(n - Math.round(n)) < 0.02 && chord.has(Math.round(n) % 12)));
+        }
+      }
+      BaseAudioContext.prototype.createOscillator = make;
+      document.querySelector('#settings [data-key=world][data-val=journey]').click();
+      return out;
+    });
+    check('catch notes fit the chord that is playing, in every world', tuned.length === 20 && tuned.every(Boolean), tuned.filter(Boolean).length + ' of 20');
     await page.evaluate(() => { window.__slide.worldT = 76; });
     await page.waitForTimeout(700);
     const fading = await page.evaluate(() => [window.__slide.wa, window.__slide.wb, window.__slide.wmix]);

@@ -38,10 +38,10 @@
   };
   // Worlds outside the slide: light tint, and how each one colours the sound.
   const WORLDS = [
-    { name: 'Deep space',       short: 'Space',  light: [1, 1, 1],          audio: { tr: 0,  bright: 1,    wet: 0.35, fb: 0.42, tone: 18000 } },
-    { name: 'Above the clouds', short: 'Clouds', light: [1.08, 1.02, 0.96], audio: { tr: 5,  bright: 1.5,  wet: 0.25, fb: 0.30, tone: 18000 } },
-    { name: 'Underwater',       short: 'Ocean',  light: [0.80, 1.0, 1.08],  audio: { tr: -2, bright: 0.6,  wet: 0.45, fb: 0.50, tone: 1500 } },
-    { name: 'Crystal cave',     short: 'Cave',   light: [0.95, 0.92, 1.10], audio: { tr: -5, bright: 0.85, wet: 0.60, fb: 0.62, tone: 9000 } },
+    { name: 'Deep space',       short: 'Space',  light: [1, 1, 1],          audio: { tr: 0, tone: 16000, padHz: 1.15, padOct: .38, padTop: .18, attack: .008, hold: .024, tail: .95, level: .199, oct: .21, space: 1, air: 0, water: 0, cave: 0 } },
+    { name: 'Above the clouds', short: 'Clouds', light: [1.08, 1.02, 0.96], audio: { tr: 5, tone: 18000, padHz: 1.5, padOct: .17, padTop: .05, attack: .021, hold: .024, tail: .81, level: .213, oct: .12, space: 0, air: 1, water: 0, cave: 0 } },
+    { name: 'Underwater',       short: 'Ocean',  light: [0.80, 1.0, 1.08],  audio: { tr: -2, tone: 1100, padHz: .56, padOct: .48, padTop: .02, attack: .009, hold: .03, tail: .55, level: .154, oct: .55, space: 0, air: 0, water: 1, cave: 0 } },
+    { name: 'Crystal cave',     short: 'Cave',   light: [0.95, 0.92, 1.10], audio: { tr: -5, tone: 8500, padHz: .92, padOct: .62, padTop: .25, attack: .005, hold: .035, tail: .44, level: .225, oct: .4, space: 0, air: 0, water: 0, cave: 1 } },
   ];
   const WORLD_SECS = 80, WORLD_FADE = 10;    // a journey spends this long in each world, fading into the next at the end
   const cfg = {
@@ -120,7 +120,7 @@
 
   // ---------- state ----------
   const S = { running: false, started: false, speed: V_START, dist: 290, steer: 0, pitch: 0, yaw: 0, time: 0, tilt: false, input: 'none',
-    worldT: 0, wa: 0, wb: 0, wmix: 0, hue: 0, lights: 0 };
+    worldT: 0, wa: 0, wb: 0, wmix: 0, hue: 0 };
   window.__slide = S;
 
   // ---------- input: tilt ----------
@@ -355,7 +355,8 @@
 
   // ---------- lights to catch ----------
   // Hoops hang in the slide ahead: left, middle or right. Steer through one for a burst of colour
-  // and a bell. Missing one does nothing. Every fifth in a row sets the whole slide spinning colours.
+  // and a few notes. The count is how many in a row; missing one quietly takes
+  // it back to 0. Every fifth in a row sets the whole slide spinning colours.
   const RING_SIDE = 0.36, RING_Y = -0.45, CAM_SWAY = 0.22;
   const RING_CATCH = 0.32;       // how far off still counts: a side light needs about 8 degrees of tilt
   const RING_NEAR = 2;           // a light can be caught from this far ahead, so the timing need not be exact
@@ -389,14 +390,14 @@
         if (r.done || away > RING_NEAR || (!lined && away > 0.3)) continue;
         r.done = true;
         if (lined) {
-          S.lights++; ring.streak++;
+          ring.streak++;
           const big = ring.streak % 5 === 0;
           ring.flash = big ? 0.8 : 0.45; if (big) ring.rush = 4;
           ring.burst = 0.001; ring.seed = Math.random() * 100; ring.big = big;
           $('lights').classList.remove('pop'); void $('lights').offsetWidth; $('lights').classList.add('pop');
           SlideAudio.chime(ring.streak, big);
-          $('lights').textContent = '\u2728 ' + S.lights;
         } else ring.streak = 0;
+        $('lights').textContent = '\u2728 ' + ring.streak;
       }
       ring.list = ring.list.filter((r) => r.d - S.dist > -0.5);
     }
@@ -505,7 +506,8 @@
     let denied = false;
     // iOS only allows these two requests from inside a tap. Sound goes first: after the wait for
     // the motion question the tap may no longer count, and the ride would start silent.
-    try { SlideAudio.init(); } catch (e) { console.warn('sound is off', e); }   // ride anyway if sound cannot start
+    // (Unpause it too: leaving the page before Start had paused it.)
+    try { SlideAudio.pause(false); SlideAudio.init(); } catch (e) { console.warn('sound is off', e); }   // ride anyway if sound cannot start
     try {
       if (window.SLIDE_NO_TILT) { /* host blocks motion sensors */ }
       else if (window.DeviceMotionEvent && typeof DeviceMotionEvent.requestPermission === 'function') {
@@ -519,6 +521,7 @@
     const noTilt = denied || window.SLIDE_NO_TILT;
     if (coarse && !noTilt) await ready(); else resetTilt();
     S.running = true; S.started = true; $('pause').hidden = false; lastT = 0;
+    SlideAudio.pause(document.visibilityState !== 'visible');
     $('lights').hidden = cfg.rings !== '1';
     if (window.SLIDE_NO_TILT) toast('Drag on the screen to steer: up to dive and speed up, down to climb and slow down.', 7000);
     else if (denied) toast('Tilt was not allowed. Drag on the screen to steer. To turn tilt on, reload the page, tap Start, then Allow.', 9000);
