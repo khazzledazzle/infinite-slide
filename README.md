@@ -25,7 +25,7 @@ Open http://127.0.0.1:8765/ — arrow keys or WASD steer, drag works too, `M` mu
 npm i --no-save playwright-core
 node tests/check.mjs
 ```
-Opens the app in a hidden Chromium and runs 60 checks: things that have gone wrong before, and every setting. It cannot stand in for a real iPhone.
+Opens the app in a hidden Chromium and runs 62 checks: things that have gone wrong before, and every setting. It cannot stand in for a real iPhone.
 
 ## Test on iPhone / iPad (needs an https address)
 1. Open the https link in Safari.
@@ -48,7 +48,7 @@ Pause the ride to change any of these mid-ride. All are remembered on the device
 - **World outside** — Journey drifts through Deep space, Above the clouds, Underwater and Crystal cave, 80 seconds each with a 10 second fade; or pick one to stay in. Each world has its own light and sound.
 - **Picture** — Beautiful (the original), Balanced, Saver (softer, 30 pictures a second).
 - **Tilt feel** — Gentle, Normal, Sharp: how far the device must tilt.
-- **Lights to catch** — glowing hoops on the left, middle or right. On by default. A slight tilt toward one catches it: it bursts into glass shards and plays a few notes that fit the music and the world you are in. The count at the bottom left is your streak; a miss takes it back to 0. Every fifth in a row sets the colors spinning. Missing one does nothing.
+- **Lights to catch** — glowing hoops on the left, middle or right. On by default. A slight tilt toward one catches it: it bursts into glass shards and plays the next note up; five in a row finish the chord, then the climb starts again on whatever chord is playing. Each world has its own sound. The count at the bottom left is your streak; a miss takes it back to 0. Every fifth in a row sets the colors spinning. Missing one does nothing.
 - **Flip steering**, **Flip forward / back**, **Sound**.
 - **Show frame rate** — off unless switched on; shows pictures a second, picture size and quality.
 

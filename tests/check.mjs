@@ -305,6 +305,7 @@ try {
       top = Math.max(top, window.__slide.rings.burst); if (performance.now() - t0 > 2200) { clearInterval(id); done([top, window.__slide.rings.burst]); } }, 10); }));
     check('a caught light bursts, then the picture clears', burst[0] > 0.8 && burst[1] === 0, 'reached ' + burst[0].toFixed(2));
     const mid = await page.evaluate(() => window.__slide.rings.streak);
+    await page.evaluate(() => { const A = window.SlideAudio, f = A.miss; window.__missed = 0; A.miss = () => { window.__missed++; f(); }; });
     await put(0.36); await page.waitForTimeout(1200);
     const missed = await page.evaluate(() => [document.getElementById('lights').textContent, window.__slide.speed > 3]);
     await page.keyboard.down('ArrowRight'); await page.waitForTimeout(700);
@@ -328,31 +329,39 @@ try {
     check('a slight tilt (9 degrees) catches a side light', slight[0] === 2, slight[0] + ' caught, steer ' + slight[1].toFixed(2));
     check('at top speed a light is in sight for over 2.5 seconds', seen > 2.5 && seen < 8, seen.toFixed(1) + ' s');
     check('riding straight catches a middle light', mid === 1, mid + ' caught');
+    check('a miss lets the music start a new climb', await page.evaluate(() => window.__missed) >= 1, '');
     check('missing a light takes the streak back to 0', /\b0$/.test(missed[0]) && missed[1], 'shows ' + missed[0] + ', ride carries on');
     check('steering right catches a light on the right', right === 1 && /\b1$/.test(shown), 'streak ' + right + ', shows ' + shown);
-    // The notes for a catch come from the chord that is sounding, in every world.
-    const [tuned, high] = await page.evaluate(async () => {
+    // Five rings in a row climb through the chord that is playing: always higher, never the same note
+    // twice, never a sour semitone against the music, and never high enough to hurt.
+    const climb = await page.evaluate(async () => {
       const A = window.SlideAudio, make = BaseAudioContext.prototype.createOscillator, out = [];
-      let made = [], high = 0;
+      let made = [];
       BaseAudioContext.prototype.createOscillator = function () { const o = make.call(this); made.push(o); return o; };
+      const S = window.__slide;          // keep the ride's own lights far away, or a miss restarts the climb
+      S.rings.list = [1, 2, 3].map((i) => ({ d: S.dist + i * 1e5, cx: 0, done: false }));
       for (let w = 0; w < 4; w++) {
         document.querySelector('#settings [data-key=world][data-val="' + w + '"]').click();
+        const run = []; let sour = 0;
         for (let k = 1; k <= 5; k++) {
-          await new Promise((r) => setTimeout(r, 120));
+          await new Promise((r) => setTimeout(r, 250));
           A.chime(k, k === 5);            // the first call may also book the next chord's pad notes
           made = []; A.chime(k, k === 5);
-          const chord = new Set(A.sounding.flatMap((c) => c.notes.map((n) => n % 12)));
-          const notes = made.map((o) => 69 + 12 * Math.log2(o.frequency.value / 440));
-          high = Math.max(high, ...notes);
-          out.push(notes.length >= 3 && chord.size > 0 && notes.every((n) => Math.abs(n - Math.round(n)) < 0.02 && chord.has(Math.round(n) % 12)));
+          const n = made.map((o) => Math.round(69 + 12 * Math.log2(o.frequency.value / 440)));
+          run.push(n.length === 1 ? n[0] : NaN);
+          for (const c of A.sounding) if (c.weight > 0.3) for (const p of c.notes) if ([1, 11].includes(Math.abs(p - n[0]) % 12)) sour++;
         }
+        out.push({ run, sour });
       }
       BaseAudioContext.prototype.createOscillator = make;
+      S.rings.list = [];
       document.querySelector('#settings [data-key=world][data-val=journey]').click();
-      return [out, high];
+      return out;
     });
-    check('catch notes stay low enough to be easy on the ears', high < 79.5, 'highest ' + high.toFixed(0));
-    check('catch notes fit the chord that is playing, in every world', tuned.length === 20 && tuned.every(Boolean), tuned.filter(Boolean).length + ' of 20');
+    const said = climb.map((c) => c.run.join(' ')).join(' | ');
+    check('five catches in a row climb without repeating a note, in every world', climb.every((c) => c.run.every((n, i) => n > (i ? c.run[i - 1] : 0))), said);
+    check('catch notes never clash with the chord that is playing', climb.every((c) => c.sour === 0), '');
+    check('catch notes stay low enough to be easy on the ears', climb.every((c) => Math.max(...c.run) <= 79), '');
     await page.evaluate(() => { window.__slide.worldT = 76; });
     await page.waitForTimeout(700);
     const fading = await page.evaluate(() => [window.__slide.wa, window.__slide.wb, window.__slide.wmix]);
