@@ -331,9 +331,9 @@ try {
     check('missing a light takes the streak back to 0', /\b0$/.test(missed[0]) && missed[1], 'shows ' + missed[0] + ', ride carries on');
     check('steering right catches a light on the right', right === 1 && /\b1$/.test(shown), 'streak ' + right + ', shows ' + shown);
     // The notes for a catch come from the chord that is sounding, in every world.
-    const tuned = await page.evaluate(async () => {
+    const [tuned, high] = await page.evaluate(async () => {
       const A = window.SlideAudio, make = BaseAudioContext.prototype.createOscillator, out = [];
-      let made = [];
+      let made = [], high = 0;
       BaseAudioContext.prototype.createOscillator = function () { const o = make.call(this); made.push(o); return o; };
       for (let w = 0; w < 4; w++) {
         document.querySelector('#settings [data-key=world][data-val="' + w + '"]').click();
@@ -343,13 +343,15 @@ try {
           made = []; A.chime(k, k === 5);
           const chord = new Set(A.sounding.flatMap((c) => c.notes.map((n) => n % 12)));
           const notes = made.map((o) => 69 + 12 * Math.log2(o.frequency.value / 440));
+          high = Math.max(high, ...notes);
           out.push(notes.length >= 3 && chord.size > 0 && notes.every((n) => Math.abs(n - Math.round(n)) < 0.02 && chord.has(Math.round(n) % 12)));
         }
       }
       BaseAudioContext.prototype.createOscillator = make;
       document.querySelector('#settings [data-key=world][data-val=journey]').click();
-      return out;
+      return [out, high];
     });
+    check('catch notes stay low enough to be easy on the ears', high < 79.5, 'highest ' + high.toFixed(0));
     check('catch notes fit the chord that is playing, in every world', tuned.length === 20 && tuned.every(Boolean), tuned.filter(Boolean).length + ' of 20');
     await page.evaluate(() => { window.__slide.worldT = 76; });
     await page.waitForTimeout(700);

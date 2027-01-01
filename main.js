@@ -38,10 +38,10 @@
   };
   // Worlds outside the slide: light tint, and how each one colours the sound.
   const WORLDS = [
-    { name: 'Deep space',       short: 'Space',  light: [1, 1, 1],          audio: { tr: 0, tone: 16000, padHz: 1.15, padOct: .38, padTop: .18, attack: .008, hold: .024, tail: .95, level: .199, oct: .21, space: 1, air: 0, water: 0, cave: 0 } },
-    { name: 'Above the clouds', short: 'Clouds', light: [1.08, 1.02, 0.96], audio: { tr: 5, tone: 18000, padHz: 1.5, padOct: .17, padTop: .05, attack: .021, hold: .024, tail: .81, level: .213, oct: .12, space: 0, air: 1, water: 0, cave: 0 } },
-    { name: 'Underwater',       short: 'Ocean',  light: [0.80, 1.0, 1.08],  audio: { tr: -2, tone: 1100, padHz: .56, padOct: .48, padTop: .02, attack: .009, hold: .03, tail: .55, level: .154, oct: .55, space: 0, air: 0, water: 1, cave: 0 } },
-    { name: 'Crystal cave',     short: 'Cave',   light: [0.95, 0.92, 1.10], audio: { tr: -5, tone: 8500, padHz: .92, padOct: .62, padTop: .25, attack: .005, hold: .035, tail: .44, level: .225, oct: .4, space: 0, air: 0, water: 0, cave: 1 } },
+    { name: 'Deep space',       short: 'Space',  light: [1, 1, 1],          audio: { tr: 0, tone: 16000, padHz: 1.15, padOct: .38, padTop: .18, attack: .018, hold: .027, tail: .86, level: .22, oct: .10, space: 1, air: 0, water: 0, cave: 0 } },
+    { name: 'Above the clouds', short: 'Clouds', light: [1.08, 1.02, 0.96], audio: { tr: 5, tone: 18000, padHz: 1.5, padOct: .17, padTop: .05, attack: .029, hold: .026, tail: .79, level: .235, oct: .08, space: 0, air: 1, water: 0, cave: 0 } },
+    { name: 'Underwater',       short: 'Ocean',  light: [0.80, 1.0, 1.08],  audio: { tr: -2, tone: 1100, padHz: .56, padOct: .48, padTop: .02, attack: .016, hold: .03, tail: .56, level: .155, oct: .18, space: 0, air: 0, water: 1, cave: 0 } },
+    { name: 'Crystal cave',     short: 'Cave',   light: [0.95, 0.92, 1.10], audio: { tr: -5, tone: 8500, padHz: .92, padOct: .62, padTop: .25, attack: .014, hold: .035, tail: .53, level: .226, oct: .17, space: 0, air: 0, water: 0, cave: 1 } },
   ];
   const WORLD_SECS = 80, WORLD_FADE = 10;    // a journey spends this long in each world, fading into the next at the end
   const cfg = {
