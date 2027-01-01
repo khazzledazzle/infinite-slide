@@ -6,11 +6,11 @@ window.SlideAudio = (function () {
 
   const SPACE = {
     tr: 0, tone: 16000, padHz: 1.15, padOct: .38, padTop: .18,
-    attack: .008, hold: .024, tail: .95, level: .199, oct: .21,
+    attack: .018, hold: .027, tail: .86, level: .22, oct: .10,
     space: 1, air: 0, water: 0, cave: 0
   };
 
-  let ctx, master, tone, wind, rush, hiss, noise, pad, bells;
+  let ctx, master, tone, wind, rush, hiss, noise, pad, bells, roomReturn;
   let speed = 0;
   let muted = false, paused = false, timer = null, sleepTimer;
   let world = SPACE, from = SPACE, changed = 0;
@@ -83,44 +83,58 @@ window.SlideAudio = (function () {
     dark.connect(gain(delay, feedback));
   }
 
-  // Space has independent left and right reflections.
-  // They arrive gradually, bloom, then dissolve over three seconds.
-  // A private seed keeps the room consistent across launches and
-  // independent of the random choices used for the music.
-  function sky() {
+  // One stereo convolver for both rooms. Shape the sends separately
+  // so switching worlds never cuts off a tail or loads another IR.
+  function rooms() {
     const rate = ctx.sampleRate;
     const ir = ctx.createBuffer(2, Math.ceil(3.2 * rate), rate);
     let seed = 173;
 
     for (let ch = 0; ch < 2; ch++) {
       const a = ir.getChannelData(ch);
-      let energy = 0;
+      let energy = 0, smooth = 0;
 
       for (let i = 0; i < a.length; i++) {
-        const t = i / rate - .105;
+        const t = i / rate - .065;
         if (t <= 0) continue;
 
         seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        const white = seed / 2147483648 - 1;
+        const env = Math.min(1, t / .16) * Math.exp(-t / 1.16) *
+          Math.min(1, (a.length - i) / (.2 * rate));
 
-        const env =
-          Math.min(1, t / .42) *
-          Math.exp(-t / .88) *
-          Math.min(1, (a.length - i) / (.3 * rate));
-
-        a[i] = (seed / 2147483648 - 1) * env;
-        energy += a[i] * a[i];
+        // Absorb more treble in later reflections. Normalize against
+        // the unfiltered noise so damping doesn't boost the low end.
+        const hz = 1900 / (1 + .65 * t);
+        smooth += (1 - Math.exp(-2 * Math.PI * hz / rate)) * (white - smooth);
+        a[i] = smooth * env;
+        energy += white * white * env * env;
       }
 
       const scale = 1 / Math.sqrt(energy);
       for (let i = 0; i < a.length; i++) a[i] *= scale;
     }
 
-    const reverb = ctx.createConvolver();
-    reverb.normalize = false;
-    reverb.buffer = ir;
+    const wash = ctx.createConvolver();
+    wash.normalize = false;
+    wash.buffer = ir;
+    roomReturn = gain(master, 1);
+    wash.connect(roomReturn);
 
-    send('space', reverb);
-    reverb.connect(gain(master, .72));
+    // Keep low-frequency energy out of the long diffuse tail.
+    const clean = filter('highpass', 260, -3);
+    clean.connect(wash);
+
+    // Cave has a stronger, closer wash behind its discrete echoes.
+    const rock = filter('lowpass', 1100, -3);
+    send('cave', rock);
+    rock.connect(gain(clean, 3.2));
+
+    // Space takes longer to arrive and has a darker send.
+    const distance = ctx.createDelay(1);
+    distance.delayTime.value = .14;
+    send('space', distance);
+    distance.connect(filter('lowpass', 830, -4)).connect(gain(clean, 1));
   }
 
   function init() {
@@ -152,13 +166,14 @@ window.SlideAudio = (function () {
     pad = filter('lowpass', 750 * world.padHz, -4);
     pad.connect(tone);
 
-    // Bells have their own colour controls. The underwater ride
-    // filter can stay deep without swallowing the catch.
-    bells = gain(master, 1);
+    // Both catch notes and background bells pass through this filter
+    // before reaching the dry output or any of the effects.
+    bells = filter('lowpass', 1450, -3);
+    bells.connect(master);
 
-    sky();
-    echo('cave', .38, 2450, .73, .68);
-    echo('water', .158, 1650, .55, .61);
+    rooms();
+    echo('cave', .38, 1150, .48, .44);
+    echo('water', .158, 1050, .49, .54);
 
     // One noise buffer supplies both wind and little breaths of air.
     noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
@@ -286,7 +301,7 @@ window.SlideAudio = (function () {
   }
 
   // Slow linear fades for pads, natural decays for bells and breaths.
-  // An optional per-note filter is released with its source.
+  // An optional per-note filter or panner is released with its source.
   function play(src, dest, t, attack, hold, release, peak, slow, extra) {
     const g = gain(dest, 0), a = g.gain;
     const end = t + attack + hold + release;
@@ -369,8 +384,8 @@ window.SlideAudio = (function () {
   }
 
   // During a dissolve, choose from the notes both pads have in common.
-  // Discourage adjacent semitones and repeated notes in a run.
-  function noteAt(t, target, lo, hi, avoid) {
+  // Favour the requested direction when the harmony permits it.
+  function noteAt(t, target, lo, hi, avoid, direction = 0) {
     const live = active(t);
     let best, cost = Infinity;
 
@@ -378,7 +393,8 @@ window.SlideAudio = (function () {
       if (!live.every(c => c.pcs.includes(n % 12))) continue;
 
       const gap = avoid == null ? Infinity : Math.abs(n - avoid);
-      const d = Math.abs(n - target) +
+      const wrongWay = direction && (n - avoid) * direction <= 0;
+      const d = Math.abs(n - target) + (wrongWay ? 19 : 0) +
         (gap === 0 ? 30 : gap === 1 ? 4 : 0);
 
       if (d < cost) {
@@ -419,15 +435,19 @@ window.SlideAudio = (function () {
     const puff = ctx.createBufferSource();
     puff.buffer = noise;
 
-    const band = filter('bandpass', 3400, .85);
-    band.frequency.setValueAtTime(3400, t);
-    band.frequency.exponentialRampToValueAtTime(1800, t + .36);
+    const band = filter('bandpass', 1200, .85);
+    band.frequency.setValueAtTime(1200, t);
+    band.frequency.exponentialRampToValueAtTime(650, t + .36);
     band.connect(bells);
 
     play(puff, band, t, .06, .03, .52, level, false, band);
   }
 
-  function bell(n, t, level, w, wave, catchNote) {
+  function bell(n, t, level, w, catchNote) {
+    // A little octave helps low notes carry on a phone speaker.
+    // Fade it out entirely by MIDI 77. No second upper octave.
+    const oct = w.oct * Math.max(0, Math.min(1, (77 - n) / 6));
+    const wave = oct ? spectrum(oct, 0) : null;
     const lp = w.water > .01 ? bubble(n, t, w.water) : null;
 
     play(
@@ -455,15 +475,23 @@ window.SlideAudio = (function () {
 
     while (nextNote < horizon) {
       melody = noteAt(
-        nextNote, melody + pick([-4, -2, 2, 4]), 60, 78, melody
+        nextNote, melody + pick([-4, -2, 2, 4]), 62, 79, melody
       );
 
       const w = colour(nextNote);
-      bell(melody, nextNote, .042, w, spectrum(w.oct, 0), false);
+      bell(melody, nextNote, .042, w, false);
 
       nextNote += pick([2, 3, 4, 4, 6, 9, 12]) * P;
     }
   }
+
+  // These are pitch targets. The sounding chord supplies the notes.
+  const RUNS = [
+    [62, 66, 70],
+    [64, 69, 73],
+    [66, 70, 75],
+    [68, 72, 76]
+  ];
 
   // Three bells on a catch. Five on every fifth catch.
   // The first sounds immediately, and the run climbs with the streak.
@@ -475,35 +503,52 @@ window.SlideAudio = (function () {
 
     const t = ctx.currentTime + .008;
     const w = colour(t);
-    const wave = spectrum(w.oct, .08 * w.cave);
+
+    // Briefly lower the diffuse return under each new figure.
+    // Rapid catches postpone recovery while the room keeps decaying.
+    const wet = roomReturn.gain;
+    wet.cancelScheduledValues(ctx.currentTime);
+    wet.setTargetAtTime(.26, ctx.currentTime, .012);
+    wet.setTargetAtTime(1, t + .42, .14);
 
     const levels = big
-      ? [.91, .77, .68, .61, .58]
+      ? [.88, .74, .65, .59, .57]
       : [1, .86, .74];
 
-    let n;
-    let target = [75, 77, 79, 81, 78][(k - 1) % 5];
+    // The fifth catch makes a little turn before its final note.
+    const targets = big
+      ? [72, 75, 69, 74, 79]
+      : RUNS[(k - 1) % 5] || RUNS[3];
 
     if (w.air > .01) {
-      breath(t, w.level * .53 * w.air);
+      breath(t, w.level * .28 * w.air);
     }
+
+    let n;
 
     levels.forEach((v, i) => {
       const at = t + i * .065;
+      const direction = i ? Math.sign(targets[i] - targets[i - 1]) : 0;
 
-      n = noteAt(at, target, 74, 93, n);
+      n = noteAt(at, targets[i], 62, 79, n, direction);
 
-      bell(n, at, w.level * v, w, wave, true);
+      bell(n, at, w.level * v, w, true);
 
-      // The flourish dips briefly, then reaches for a higher ending.
-      target = n + (i === 2 ? -3 : i === 3 ? 7 : 4);
-
-      // One slowly arriving shimmer on the last bell in Space.
-      // Its octaves feed the same stereo room as the original note.
+      // Space gets one pure sine that swells and drifts slowly.
+      // Keep lower endings in place and fold high endings down an octave.
       if (i === levels.length - 1 && w.space > .01) {
+        const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+
+        if (pan) {
+          const side = k % 2 ? .55 : -.55;
+          pan.pan.setValueAtTime(side, at);
+          pan.pan.linearRampToValueAtTime(-side, at + 1.55);
+          pan.connect(bells);
+        }
+
         play(
-          osc(n, spectrum(1.1, .26)), bells, at,
-          .32, .08, 2.3, .048 * w.space
+          osc(n >= 74 ? n - 12 : n), pan || bells, at,
+          .33, .06, 1.9, .054 * w.space, false, pan
         );
       }
     });

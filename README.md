@@ -25,7 +25,7 @@ Open http://127.0.0.1:8765/ — arrow keys or WASD steer, drag works too, `M` mu
 npm i --no-save playwright-core
 node tests/check.mjs
 ```
-Opens the app in a hidden Chromium and runs 59 checks: things that have gone wrong before, and every setting. It cannot stand in for a real iPhone.
+Opens the app in a hidden Chromium and runs 60 checks: things that have gone wrong before, and every setting. It cannot stand in for a real iPhone.
 
 ## Test on iPhone / iPad (needs an https address)
 1. Open the https link in Safari.
