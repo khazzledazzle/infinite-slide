@@ -38,10 +38,10 @@
   };
   // Worlds outside the slide: light tint, and how each one colours the sound.
   const WORLDS = [
-    { name: 'Deep space',       short: 'Space',  light: [1, 1, 1],          audio: { tr: 0, tone: 16000, padHz: 1.15, padOct: .38, padTop: .18, attack: .018, hold: .027, tail: .86, level: .22, oct: .10, space: 1, air: 0, water: 0, cave: 0 } },
-    { name: 'Above the clouds', short: 'Clouds', light: [1.08, 1.02, 0.96], audio: { tr: 5, tone: 18000, padHz: 1.5, padOct: .17, padTop: .05, attack: .029, hold: .026, tail: .79, level: .235, oct: .08, space: 0, air: 1, water: 0, cave: 0 } },
-    { name: 'Underwater',       short: 'Ocean',  light: [0.80, 1.0, 1.08],  audio: { tr: -2, tone: 1100, padHz: .56, padOct: .48, padTop: .02, attack: .016, hold: .03, tail: .56, level: .155, oct: .18, space: 0, air: 0, water: 1, cave: 0 } },
-    { name: 'Crystal cave',     short: 'Cave',   light: [0.95, 0.92, 1.10], audio: { tr: -5, tone: 8500, padHz: .92, padOct: .62, padTop: .25, attack: .014, hold: .035, tail: .53, level: .226, oct: .17, space: 0, air: 0, water: 0, cave: 1 } },
+    { name: 'Deep space',       short: 'Space',  light: [1, 1, 1],          audio: { tr: 0, tone: 16000, padHz: 1.15, padOct: .38, padTop: .18, attack: .018, hold: .14, tail: .86, level: .244, oct: .10, space: 1, air: 0, water: 0, cave: 0 } },
+    { name: 'Above the clouds', short: 'Clouds', light: [1.08, 1.02, 0.96], audio: { tr: 5, tone: 3200, padHz: 1.4, padOct: .13, padTop: .025, attack: .024, hold: .15, tail: .79, level: .25, oct: .055, space: 0, air: 1, water: 0, cave: 0 } },
+    { name: 'Underwater',       short: 'Ocean',  light: [0.80, 1.0, 1.08],  audio: { tr: -2, tone: 1100, padHz: .56, padOct: .48, padTop: .02, attack: .016, hold: .14, tail: .68, level: .172, oct: .15, space: 0, air: 0, water: 1, cave: 0 } },
+    { name: 'Crystal cave',     short: 'Cave',   light: [0.95, 0.92, 1.10], audio: { tr: -5, tone: 8500, padHz: .92, padOct: .62, padTop: .25, attack: .014, hold: .15, tail: .65, level: .229, oct: .15, space: 0, air: 0, water: 0, cave: 1 } },
   ];
   const WORLD_SECS = 80, WORLD_FADE = 10;    // a journey spends this long in each world, fading into the next at the end
   const cfg = {
@@ -355,7 +355,7 @@
 
   // ---------- lights to catch ----------
   // Hoops hang in the slide ahead: left, middle or right. Steer through one for a burst of colour
-  // and a few notes. The count is how many in a row; missing one quietly takes
+  // and the next note of the chord. The count is how many in a row; missing one quietly takes
   // it back to 0. Every fifth in a row sets the whole slide spinning colours.
   const RING_SIDE = 0.36, RING_Y = -0.45, CAM_SWAY = 0.22;
   const RING_CATCH = 0.32;       // how far off still counts: a side light needs about 8 degrees of tilt
@@ -395,7 +395,7 @@
           ring.flash = big ? 0.8 : 0.45; if (big) ring.rush = 4;
           ring.burst = 0.001; ring.seed = Math.random() * 100; ring.big = big;
           SlideAudio.chime(ring.streak, big);
-        } else ring.streak = 0;
+        } else { ring.streak = 0; SlideAudio.miss(); }
         $('lights').textContent = '\u2728 ' + ring.streak;
       }
       ring.list = ring.list.filter((r) => r.d - S.dist > -0.5);
